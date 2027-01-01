@@ -3,7 +3,7 @@
  * Monitoring trip aktif: peta Talaud + daftar trip berjalan,
  * diperbarui otomatis dari kanal WebSocket admin.
  */
-import type { ActiveTripPoint, TripStatus, VehicleType } from '~/types/api'
+import type { ActiveTripPoint } from '~/types/api'
 import type { MapMarker } from '~/utils/map'
 import { uniqueIslands } from '~/utils/poi'
 
@@ -22,11 +22,6 @@ const REALTIME_THROTTLE_MS = 1500
  * khusus yang diperlakukan sebagai "tanpa filter".
  */
 const ALL_OPTION = '__semua__'
-
-/** Nilai filter status: salah satu status trip atau penanda "semua". */
-type StatusFilter = TripStatus | typeof ALL_OPTION
-/** Nilai filter layanan: salah satu jenis layanan atau penanda "semua". */
-type VehicleFilter = VehicleType | typeof ALL_OPTION
 
 const api = useApi()
 
@@ -67,8 +62,8 @@ const islandOptions = computed<{ label: string, value: string }[]>(() => [
 ])
 
 /** Filter sisi klien agar tidak membebani server. */
-const statusFilter = ref<StatusFilter>(ALL_OPTION)
-const vehicleFilter = ref<VehicleFilter>(ALL_OPTION)
+const statusFilter = ref<string>(ALL_OPTION)
+const vehicleFilter = ref<string>(ALL_OPTION)
 const autoRefresh = ref(true)
 const selectedTripId = ref<string | null>(null)
 const lastEventType = ref<string | null>(null)
@@ -98,21 +93,6 @@ onBeforeUnmount(() => {
 
 /** Seluruh trip aktif dari server. */
 const trips = computed<ActiveTripPoint[]>(() => data.value?.items ?? [])
-
-/** Pilihan status trip aktif. */
-const statusOptions: { label: string, value: StatusFilter }[] = [
-  { label: 'Semua status aktif', value: ALL_OPTION },
-  { label: 'Driver Ditugaskan', value: 'DRIVER_ASSIGNED' },
-  { label: 'Driver Menuju Lokasi', value: 'DRIVER_ARRIVING' },
-  { label: 'Dalam Perjalanan', value: 'IN_PROGRESS' }
-]
-
-/** Pilihan jenis layanan. */
-const vehicleOptions: { label: string, value: VehicleFilter }[] = [
-  { label: 'Semua layanan', value: ALL_OPTION },
-  { label: 'Taksi', value: 'TAXI' },
-  { label: 'Ojek', value: 'OJEK' }
-]
 
 /** Trip aktif setelah filter klien. */
 const filteredTrips = computed(() => trips.value.filter((trip) => {
@@ -241,80 +221,16 @@ function selectTrip(id: string) {
         />
       </div>
 
-      <UCard
-        class="lg:col-span-2"
-        :ui="{ body: 'p-0 sm:p-0 space-y-0' }"
-      >
-        <template #header>
-          <div class="flex flex-col gap-3">
-            <div class="flex items-center gap-2">
-              <UIcon
-                name="i-lucide-activity"
-                class="size-4 text-primary"
-              />
-              <span class="text-sm font-medium text-highlighted">Trip Aktif</span>
-            </div>
-            <div class="grid gap-2 sm:grid-cols-3">
-              <USelect
-                v-model="statusFilter"
-                :items="statusOptions"
-                class="w-full"
-              />
-              <USelect
-                v-model="vehicleFilter"
-                :items="vehicleOptions"
-                class="w-full"
-              />
-              <USelect
-                v-model="islandFilter"
-                :items="islandOptions"
-                class="w-full"
-              />
-            </div>
-          </div>
-        </template>
-
-        <USkeleton
-          v-if="pending && trips.length === 0"
-          class="h-24 w-full"
-        />
-
-        <ul
-          v-else-if="filteredTrips.length > 0"
-          class="max-h-[520px] divide-y divide-default overflow-y-auto"
-        >
-          <li
-            v-for="trip in filteredTrips"
-            :key="trip.trip_id"
-            class="cursor-pointer px-4 py-3 transition-colors"
-            :class="trip.trip_id === selectedTripId ? 'bg-elevated/60' : 'hover:bg-elevated/40'"
-            @click="selectTrip(trip.trip_id)"
-          >
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <p class="truncate text-sm font-medium text-highlighted">
-                  {{ trip.driver_name || 'Driver belum ditugaskan' }}
-                </p>
-                <p class="truncate text-xs text-dimmed">
-                  {{ trip.passenger_name || 'Penumpang' }} · {{ vehicleTypeLabel(trip.vehicle_type) }}
-                </p>
-              </div>
-              <StatusBadge :status="trip.status" />
-            </div>
-            <div class="mt-2 flex items-center justify-between gap-2 text-xs">
-              <CurrencyText :value="trip.fare_idr" />
-              <span class="text-dimmed tabular-nums">{{ formatDateTime(trip.updated_at) }}</span>
-            </div>
-          </li>
-        </ul>
-
-        <EmptyState
-          v-else
-          icon="i-lucide-radio"
-          title="Tidak ada trip aktif"
-          description="Trip yang sedang berjalan akan muncul di sini secara otomatis."
-        />
-      </UCard>
+      <ActiveTripList
+        v-model:status-filter="statusFilter"
+        v-model:vehicle-filter="vehicleFilter"
+        v-model:island-filter="islandFilter"
+        :trips="filteredTrips"
+        :loading="pending"
+        :selected-id="selectedTripId"
+        :island-options="islandOptions"
+        @select="selectTrip"
+      />
     </div>
   </div>
 </template>

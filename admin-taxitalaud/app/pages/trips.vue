@@ -2,7 +2,7 @@
 /**
  * Riwayat trip dengan filter status, layanan, dan rentang tanggal.
  */
-import type { Trip, TripFilters, TripStatus, VehicleType } from '~/types/api'
+import type { Trip, TripFilters } from '~/types/api'
 
 definePageMeta({
   middleware: 'admin-auth',
@@ -12,30 +12,7 @@ definePageMeta({
 
 /** Jumlah baris per halaman. */
 const PAGE_SIZE = 25
-/** Offset zona waktu WITA (Kepulauan Talaud). */
-const TALAUD_UTC_OFFSET = '+08:00'
-
-/**
- * Penanda opsi "semua" pada dropdown filter.
- * reka-ui menolak `value` berupa string kosong, sehingga dipakai penanda
- * khusus yang dikonversi menjadi `undefined` saat dikirim ke API.
- */
-const ALL_OPTION = '__semua__'
-
-/** Nilai filter status: salah satu status trip atau penanda "semua". */
-type StatusFilter = TripStatus | typeof ALL_OPTION
-/** Nilai filter layanan: salah satu jenis layanan atau penanda "semua". */
-type VehicleFilter = VehicleType | typeof ALL_OPTION
-
 const api = useApi()
-
-/** Rentang tanggal tersimpan dalam format `YYYY-MM-DD` dari input. */
-const form = reactive({
-  status: ALL_OPTION as StatusFilter,
-  vehicle_type: ALL_OPTION as VehicleFilter,
-  from: '',
-  to: ''
-})
 
 const filters = ref<TripFilters>({})
 const offset = ref(0)
@@ -68,50 +45,17 @@ const columns = [
   { id: 'actions', header: 'Aksi' }
 ]
 
-/** Pilihan status trip. */
-const statusOptions: { label: string, value: StatusFilter }[] = [
-  { label: 'Semua status', value: ALL_OPTION },
-  { label: 'Diminta', value: 'REQUESTED' },
-  { label: 'Driver Ditugaskan', value: 'DRIVER_ASSIGNED' },
-  { label: 'Driver Menuju Lokasi', value: 'DRIVER_ARRIVING' },
-  { label: 'Dalam Perjalanan', value: 'IN_PROGRESS' },
-  { label: 'Selesai', value: 'COMPLETED' },
-  { label: 'Dibatalkan', value: 'CANCELLED' }
-]
-
-/** Pilihan jenis layanan. */
-const vehicleOptions: { label: string, value: VehicleFilter }[] = [
-  { label: 'Semua layanan', value: ALL_OPTION },
-  { label: 'Taksi', value: 'TAXI' },
-  { label: 'Ojek', value: 'OJEK' }
-]
-
 const detailOpen = ref(false)
 const selectedTrip = ref<Trip | null>(null)
 
-/** Mengubah tanggal lokal menjadi stempel waktu RFC3339 pada zona WITA. */
-function toRfc3339(date: string, endOfDay: boolean): string | undefined {
-  if (!date) return undefined
-  return `${date}T${endOfDay ? '23:59:59' : '00:00:00'}${TALAUD_UTC_OFFSET}`
-}
-
 /** Menerapkan filter lalu kembali ke halaman pertama. */
-function apply() {
-  filters.value = {
-    status: form.status === ALL_OPTION ? undefined : form.status,
-    vehicle_type: form.vehicle_type === ALL_OPTION ? undefined : form.vehicle_type,
-    from: toRfc3339(form.from, false),
-    to: toRfc3339(form.to, true)
-  }
+function applyFilters(value: TripFilters) {
+  filters.value = value
   offset.value = 0
 }
 
-/** Mengosongkan seluruh filter. */
-function reset() {
-  form.status = ALL_OPTION
-  form.vehicle_type = ALL_OPTION
-  form.from = ''
-  form.to = ''
+/** Mengosongkan seluruh filter lalu kembali ke halaman pertama. */
+function resetFilters() {
   filters.value = {}
   offset.value = 0
 }
@@ -125,74 +69,12 @@ function openDetail(trip: Trip) {
 
 <template>
   <div class="space-y-6">
-    <UCard>
-      <UForm
-        :state="form"
-        class="grid gap-3 md:grid-cols-12"
-        @submit="apply"
-      >
-        <UFormField
-          label="Status"
-          class="md:col-span-3"
-        >
-          <USelect
-            v-model="form.status"
-            :items="statusOptions"
-            class="w-full"
-          />
-        </UFormField>
-
-        <UFormField
-          label="Layanan"
-          class="md:col-span-2"
-        >
-          <USelect
-            v-model="form.vehicle_type"
-            :items="vehicleOptions"
-            class="w-full"
-          />
-        </UFormField>
-
-        <UFormField
-          label="Dari tanggal"
-          class="md:col-span-2"
-        >
-          <UInput
-            v-model="form.from"
-            type="date"
-            class="w-full"
-          />
-        </UFormField>
-
-        <UFormField
-          label="Sampai tanggal"
-          class="md:col-span-2"
-        >
-          <UInput
-            v-model="form.to"
-            type="date"
-            class="w-full"
-          />
-        </UFormField>
-
-        <div class="flex items-end gap-2 md:col-span-3">
-          <UButton
-            type="submit"
-            icon="i-lucide-filter"
-            label="Terapkan"
-            :loading="pending"
-            class="flex-1 justify-center"
-          />
-          <UButton
-            color="neutral"
-            variant="subtle"
-            icon="i-lucide-rotate-ccw"
-            aria-label="Reset filter"
-            @click="reset"
-          />
-        </div>
-      </UForm>
-    </UCard>
+    <TripFilters
+      :model-value="filters"
+      :loading="pending"
+      @apply="applyFilters"
+      @reset="resetFilters"
+    />
 
     <ErrorBanner
       v-if="error"

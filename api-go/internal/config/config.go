@@ -4,8 +4,6 @@ package config
 
 import (
 	"fmt"
-	"os"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -236,77 +234,4 @@ func (c *Config) Validate() error {
 // DocsProtected melaporkan apakah /docs perlu basic auth.
 func (c *Config) DocsProtected() bool {
 	return c.DocsBasicUser != "" && c.DocsBasicPass != ""
-}
-
-func getString(key, fallback string) string {
-	if value, ok := os.LookupEnv(key); ok && strings.TrimSpace(value) != "" {
-		return strings.TrimSpace(value)
-	}
-	return fallback
-}
-
-func getInt(key string, fallback int) (int, error) {
-	raw, ok := os.LookupEnv(key)
-	if !ok || strings.TrimSpace(raw) == "" {
-		return fallback, nil
-	}
-	value, err := strconv.Atoi(strings.TrimSpace(raw))
-	if err != nil {
-		return 0, fmt.Errorf("env %s harus berupa angka: %w", key, err)
-	}
-	return value, nil
-}
-
-func getFloat(key string, fallback float64) (float64, error) {
-	raw, ok := os.LookupEnv(key)
-	if !ok || strings.TrimSpace(raw) == "" {
-		return fallback, nil
-	}
-	value, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
-	if err != nil {
-		return 0, fmt.Errorf("env %s harus berupa angka: %w", key, err)
-	}
-	return value, nil
-}
-
-func getBool(key string, fallback bool) bool {
-	raw, ok := os.LookupEnv(key)
-	if !ok || strings.TrimSpace(raw) == "" {
-		return fallback
-	}
-	value, err := strconv.ParseBool(strings.TrimSpace(raw))
-	if err != nil {
-		return fallback
-	}
-	return value
-}
-
-func getDuration(key string, fallback time.Duration) (time.Duration, error) {
-	raw, ok := os.LookupEnv(key)
-	if !ok || strings.TrimSpace(raw) == "" {
-		return fallback, nil
-	}
-	value, err := time.ParseDuration(strings.TrimSpace(raw))
-	if err != nil {
-		return 0, fmt.Errorf("env %s harus berupa durasi (contoh 30m, 24h): %w", key, err)
-	}
-	return value, nil
-}
-
-func getStringSlice(key string, fallback []string) []string {
-	raw, ok := os.LookupEnv(key)
-	if !ok || strings.TrimSpace(raw) == "" {
-		return fallback
-	}
-	parts := strings.Split(raw, ",")
-	out := make([]string, 0, len(parts))
-	for _, part := range parts {
-		if trimmed := strings.TrimSpace(part); trimmed != "" {
-			out = append(out, trimmed)
-		}
-	}
-	if len(out) == 0 {
-		return fallback
-	}
-	return out
 }

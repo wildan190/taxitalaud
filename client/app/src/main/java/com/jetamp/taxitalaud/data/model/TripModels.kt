@@ -1,0 +1,155 @@
+package com.jetamp.taxitalaud.data.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+
+// DTO perjalanan: penawaran tarif, permintaan, entitas trip, rute, pembayaran,
+// penilaian, dan pesan realtime.
+// Mengikuti kontrak OpenAPI di `api-go/docs/openapi.yaml`.
+
+@Serializable
+data class Quote(
+    @SerialName("pricing_id") val pricingId: String = "",
+    @SerialName("vehicle_type") val vehicleType: String = "TAXI",
+    @SerialName("distance_km") val distanceKm: Double = 0.0,
+    @SerialName("duration_min") val durationMin: Double = 0.0,
+    @SerialName("base_fare") val baseFare: Long = 0,
+    @SerialName("distance_fare") val distanceFare: Long = 0,
+    @SerialName("time_fare") val timeFare: Long = 0,
+    val subtotal: Long = 0,
+    @SerialName("surge_multiplier") val surgeMultiplier: Double = 1.0,
+    @SerialName("surge_amount") val surgeAmount: Long = 0,
+    @SerialName("minimum_fare") val minimumFare: Long = 0,
+    @SerialName("minimum_top_up") val minimumTopUp: Long = 0,
+    val total: Long = 0,
+    val currency: String = "IDR",
+)
+
+@Serializable
+data class EstimateRequest(
+    val pickup: GeoPoint,
+    val dropoff: GeoPoint,
+    @SerialName("vehicle_type") val vehicleType: String,
+)
+
+@Serializable
+data class EstimateResponse(
+    val quote: Quote,
+    val options: List<Quote> = emptyList(),
+    @SerialName("average_speed_kmh") val averageSpeedKmh: Double = 0.0,
+    // Metode pembayaran yang sedang aktif menurut server (mis. CASH, MIDTRANS).
+    @SerialName("payment_methods") val paymentMethods: List<String> = emptyList(),
+    // Geometri rute pratinjau: daftar titik [lat, lng]. Kosong bila belum tersedia.
+    @SerialName("route_geometry") val routeGeometry: List<List<Double>> = emptyList(),
+)
+
+// Geometri rute perjalanan dari endpoint GET /api/v1/trips/{tripId}/route.
+// `geometry` berupa daftar titik [lat, lng].
+@Serializable
+data class RouteResponse(
+    @SerialName("distance_km") val distanceKm: Double = 0.0,
+    @SerialName("duration_min") val durationMin: Double = 0.0,
+    val geometry: List<List<Double>> = emptyList(),
+)
+
+@Serializable
+data class CreateTripRequest(
+    val pickup: GeoPoint,
+    val dropoff: GeoPoint,
+    @SerialName("pickup_address") val pickupAddress: String = "",
+    @SerialName("dropoff_address") val dropoffAddress: String = "",
+    @SerialName("vehicle_type") val vehicleType: String,
+    // Metode pembayaran pilihan penumpang (CASH/MIDTRANS). Kosong = ikuti server.
+    @SerialName("payment_method") val paymentMethod: String = "",
+)
+
+@Serializable
+data class Trip(
+    val id: String = "",
+    val status: String = "REQUESTED",
+    @SerialName("vehicle_type") val vehicleType: String = "TAXI",
+    @SerialName("passenger_id") val passengerId: String = "",
+    @SerialName("passenger_name") val passengerName: String = "",
+    @SerialName("driver_id") val driverId: String? = null,
+    @SerialName("driver_name") val driverName: String = "",
+    @SerialName("driver_phone") val driverPhone: String = "",
+    @SerialName("driver_plate") val driverPlate: String = "",
+    @SerialName("driver_point") val driverPoint: GeoPoint? = null,
+    val pickup: GeoPoint = GeoPoint(),
+    @SerialName("pickup_address") val pickupAddress: String = "",
+    val dropoff: GeoPoint = GeoPoint(),
+    @SerialName("dropoff_address") val dropoffAddress: String = "",
+    @SerialName("distance_km") val distanceKm: Double = 0.0,
+    @SerialName("duration_min") val durationMin: Double = 0.0,
+    @SerialName("fare_idr") val fareIdr: Long = 0,
+    val quote: Quote? = null,
+    // Metode pembayaran yang dipakai pada perjalanan ini (CASH/MIDTRANS).
+    @SerialName("payment_method") val paymentMethod: String = "CASH",
+    // Status pembayaran perjalanan (mis. PENDING/PAID/FAILED). Kosong bila belum ada.
+    @SerialName("payment_status") val paymentStatus: String = "",
+    // Penilaian penumpang atas perjalanan (1–5) bila sudah dinilai.
+    val rating: Int? = null,
+    @SerialName("rating_comment") val ratingComment: String = "",
+    @SerialName("cancel_reason") val cancelReason: String = "",
+    @SerialName("requested_at") val requestedAt: String? = null,
+    @SerialName("assigned_at") val assignedAt: String? = null,
+    @SerialName("arriving_at") val arrivingAt: String? = null,
+    @SerialName("started_at") val startedAt: String? = null,
+    @SerialName("completed_at") val completedAt: String? = null,
+    @SerialName("cancelled_at") val cancelledAt: String? = null,
+)
+
+@Serializable
+data class TripResponse(val trip: Trip, @SerialName("offered_drivers") val offeredDrivers: Int = 0)
+
+// Menandakan pembayaran perjalanan sudah lunas (agar tombol bayar tak ditampilkan lagi).
+val Trip.isPaid: Boolean
+    get() = paymentStatus.uppercase() in setOf("PAID", "SETTLED", "SUCCESS", "CAPTURE", "SETTLEMENT")
+
+@Serializable
+data class TripPage(
+    val items: List<Trip> = emptyList(),
+    val total: Int = 0,
+    val limit: Int = 0,
+    val offset: Int = 0,
+)
+
+// Payload penilaian penumpang atas perjalanan yang sudah selesai.
+@Serializable
+data class RatingBody(val score: Int, val comment: String = "")
+
+// Hasil penilaian beserta agregat rating driver terbaru.
+@Serializable
+data class RatingResponse(
+    @SerialName("trip_id") val tripId: String = "",
+    val score: Int = 0,
+    val comment: String = "",
+    @SerialName("driver_id") val driverId: String = "",
+    @SerialName("driver_rating") val driverRating: Double = 0.0,
+    @SerialName("driver_rating_count") val driverRatingCount: Int = 0,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+@Serializable
+data class TripStatusBody(val status: String, val lat: Double? = null, val lng: Double? = null)
+
+@Serializable
+data class CancelBody(val reason: String = "")
+
+// Respons pembuatan intent pembayaran (Midtrans Snap) untuk sebuah perjalanan.
+// `redirect_url` adalah halaman pembayaran yang dibuka di peramban.
+@Serializable
+data class PaymentIntentResponse(
+    val provider: String = "MIDTRANS",
+    val token: String = "",
+    @SerialName("redirect_url") val redirectUrl: String = "",
+)
+
+@Serializable
+data class WsMessage(
+    val type: String = "",
+    @SerialName("trip_id") val tripId: String? = null,
+    val data: JsonElement? = null,
+    val at: String? = null,
+)

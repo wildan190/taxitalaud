@@ -17,6 +17,7 @@ import com.jetamp.taxitalaud.data.remote.ApiException
 import com.jetamp.taxitalaud.data.repo.TalaudRepository
 import com.jetamp.taxitalaud.platform.LocationProvider
 import com.jetamp.taxitalaud.realtime.RealtimeClient
+import com.jetamp.taxitalaud.realtime.tripOrNull
 import io.mockk.coEvery
 import io.mockk.mockk
 import io.mockk.slot

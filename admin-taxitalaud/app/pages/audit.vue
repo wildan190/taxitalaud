@@ -45,13 +45,6 @@ const columns = [
 const detailOpen = ref(false)
 const selectedEntry = ref<AuditEntry | null>(null)
 
-/** Payload sebelum/sesudah yang diformat agar mudah dibaca. */
-const selectedPayload = computed(() => {
-  const entry = selectedEntry.value
-  if (!entry) return ''
-  return JSON.stringify({ before: entry.before ?? null, after: entry.after ?? null }, null, 2)
-})
-
 /** Menerapkan filter lalu kembali ke halaman pertama. */
 function apply() {
   filters.value = {
@@ -250,65 +243,9 @@ function openDetail(entry: AuditEntry) {
       </template>
     </UCard>
 
-    <UModal
+    <AuditDetailModal
       v-model:open="detailOpen"
-      title="Rincian Perubahan"
-    >
-      <template #body>
-        <div
-          v-if="selectedEntry"
-          class="space-y-3"
-        >
-          <div class="grid gap-2 text-sm sm:grid-cols-2">
-            <div>
-              <p class="text-xs text-dimmed">
-                Tindakan
-              </p>
-              <p class="text-default">
-                {{ selectedEntry.action }}
-              </p>
-            </div>
-            <div>
-              <p class="text-xs text-dimmed">
-                Waktu
-              </p>
-              <p class="text-default">
-                {{ formatDateTime(selectedEntry.created_at) }}
-              </p>
-            </div>
-            <div>
-              <p class="text-xs text-dimmed">
-                Entitas
-              </p>
-              <p class="text-default">
-                {{ selectedEntry.entity }} · {{ selectedEntry.entity_id || '-' }}
-              </p>
-            </div>
-            <div>
-              <p class="text-xs text-dimmed">
-                Aktor
-              </p>
-              <p class="text-default">
-                {{ selectedEntry.actor_role || '-' }} · {{ selectedEntry.actor_id || '-' }}
-              </p>
-            </div>
-          </div>
-          <div>
-            <p class="mb-1 text-xs text-dimmed">
-              Perubahan (sebelum / sesudah)
-            </p>
-            <pre class="max-h-72 overflow-auto rounded-xl border border-default bg-elevated/40 p-3 text-xs text-default">{{ selectedPayload }}</pre>
-          </div>
-        </div>
-      </template>
-      <template #footer>
-        <UButton
-          color="neutral"
-          variant="subtle"
-          label="Tutup"
-          @click="detailOpen = false"
-        />
-      </template>
-    </UModal>
+      :entry="selectedEntry"
+    />
   </div>
 </template>

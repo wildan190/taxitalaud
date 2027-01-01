@@ -2,65 +2,38 @@ package com.jetamp.taxitalaud.ui.driver
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jetamp.taxitalaud.data.model.Driver
-import com.jetamp.taxitalaud.data.model.EarningsResponse
-import com.jetamp.taxitalaud.data.model.GeoPoint
-import com.jetamp.taxitalaud.data.model.Offer
-import com.jetamp.taxitalaud.data.model.Trip
 import com.jetamp.taxitalaud.data.repo.TalaudRepository
 import com.jetamp.taxitalaud.di.AppGraph
 import com.jetamp.taxitalaud.platform.LocationProvider
 import com.jetamp.taxitalaud.realtime.RealtimeClient
-import com.jetamp.taxitalaud.ui.passenger.tripOrNull
-import com.jetamp.taxitalaud.util.Format
 import com.jetamp.taxitalaud.util.TALAUD_CENTER
-import com.jetamp.taxitalaud.util.toGeoPoints
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import java.util.UUID
 
 // Urutan status trip yang dijalankan driver.
 private val DRIVER_FLOW = listOf("DRIVER_ARRIVING", "IN_PROGRESS", "COMPLETED")
 
-// Status layar driver: profil, online/offline, tawaran, trip aktif, pendapatan.
-data class DriverUiState(
-    val loading: Boolean = false,
-    val error: String? = null,
-    val info: String? = null,
-    val driver: Driver? = null,
-    val online: Boolean = false,
-    val offers: List<Offer> = emptyList(),
-    val activeTrip: Trip? = null,
-    // Geometri rute trip aktif untuk digambar di peta.
-    val route: List<GeoPoint> = emptyList(),
-    val earnings: EarningsResponse? = null,
-    // Status konektivitas WebSocket realtime.
-    val realtimeConnected: Boolean = false,
-)
-
 // Mengatur alur driver: toggle online, heartbeat lokasi, terima/tolak order,
 // perbarui status trip, dan rekap pendapatan harian.
 class DriverViewModel(
-    private val repo: TalaudRepository = AppGraph.container.repository,
-    private val realtime: RealtimeClient = AppGraph.container.realtime,
-    private val location: LocationProvider = AppGraph.container.location,
-    private val json: Json = AppGraph.container.json,
+    internal val repo: TalaudRepository = AppGraph.container.repository,
+    internal val realtime: RealtimeClient = AppGraph.container.realtime,
+    internal val location: LocationProvider = AppGraph.container.location,
+    internal val json: Json = AppGraph.container.json,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(DriverUiState())
+    internal val _state = MutableStateFlow(DriverUiState())
     val state: StateFlow<DriverUiState> = _state.asStateFlow()
 
-    private var heartbeatJob: Job? = null
+    internal var heartbeatJob: Job? = null
 
     // Trip yang geometri rutenya sudah diminta agar tidak berulang saat pembaruan realtime.
-    private var routeForTrip: String? = null
+    internal var routeForTrip: String? = null
 
     init {
         observeRealtime()
@@ -168,33 +141,6 @@ class DriverViewModel(
         }
     }
 
-    // Memajukan status trip sesuai urutan driver.
-    fun advanceTrip() {
-        val trip = _state.value.activeTrip ?: return
-        val next = nextStatus(trip.status) ?: return
-        viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
-            val point = location.lastKnown()
-            runCatching {
-                repo.updateTripStatus(trip.id, next, UUID.randomUUID().toString(), point?.lat, point?.lng)
-            }.onSuccess { response ->
-                applyTripUpdate(response.trip)
-            }.onFailure { fail(it) }
-        }
-    }
-
-    fun cancelTrip(reason: String = "Dibatalkan driver") {
-        val trip = _state.value.activeTrip ?: return
-        viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
-            runCatching { repo.cancelTrip(trip.id, reason, UUID.randomUUID().toString()) }
-                .onSuccess { response ->
-                    applyTripUpdate(response.trip)
-                }
-                .onFailure { fail(it) }
-        }
-    }
-
     fun loadEarnings() {
         viewModelScope.launch {
             runCatching { repo.earnings() }
@@ -206,70 +152,12 @@ class DriverViewModel(
         _state.update { it.copy(error = null, info = null) }
     }
 
-    // Heartbeat lokasi berkala selama driver online (Redis TTL butuh pembaruan).
-    private fun startHeartbeat() {
-        if (heartbeatJob?.isActive == true) return
-        heartbeatJob = viewModelScope.launch {
-            while (isActive) {
-                val point = location.lastKnown() ?: TALAUD_CENTER
-                runCatching { repo.sendDriverLocation(point.lat, point.lng) }
-                loadOffers()
-                delay(HEARTBEAT_INTERVAL_MS)
-            }
-        }
-    }
-
-    private fun stopHeartbeat() {
-        heartbeatJob?.cancel()
-        heartbeatJob = null
-    }
-
-    private fun observeRealtime() {
-        viewModelScope.launch {
-            realtime.connected.collect { connected ->
-                _state.update { it.copy(realtimeConnected = connected) }
-            }
-        }
-        viewModelScope.launch {
-            realtime.events.collect { message ->
-                val trip = message.tripOrNull(json) ?: return@collect
-                applyTripUpdate(trip)
-            }
-        }
-    }
-
-    private fun applyTripUpdate(trip: Trip) {
-        if (trip.status == "COMPLETED" || trip.status == "CANCELLED") {
-            val label = Format.tripStatus(trip.status)
-            routeForTrip = null
-            _state.update { it.copy(activeTrip = null, route = emptyList(), info = "Trip $label.") }
-            loadEarnings()
-        } else {
-            _state.update { it.copy(activeTrip = trip) }
-            loadRoute(trip.id)
-        }
-    }
-
-    // Memuat geometri rute trip aktif dari server (sekali per trip).
-    private fun loadRoute(tripId: String) {
-        if (tripId.isBlank() || tripId == routeForTrip) return
-        routeForTrip = tripId
-        viewModelScope.launch {
-            runCatching { repo.tripRoute(tripId) }
-                .onSuccess { response ->
-                    val points = response.geometry.toGeoPoints()
-                    if (points.isNotEmpty()) _state.update { it.copy(route = points) }
-                }
-            // Kegagalan memuat rute tidak fatal; peta tetap menampilkan penanda.
-        }
-    }
-
     override fun onCleared() {
         stopHeartbeat()
         super.onCleared()
     }
 
-    private fun fail(error: Throwable) {
+    internal fun fail(error: Throwable) {
         _state.update {
             it.copy(
                 loading = false,
@@ -279,7 +167,7 @@ class DriverViewModel(
     }
 
     companion object {
-        private const val HEARTBEAT_INTERVAL_MS = 15_000L
+        internal const val HEARTBEAT_INTERVAL_MS = 15_000L
 
         // Status berikutnya pada alur driver, atau null bila sudah final.
         fun nextStatus(status: String): String? {

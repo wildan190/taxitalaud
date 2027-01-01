@@ -1,0 +1,189 @@
+/**
+ * Tipe admin API Taxi Talaud: pengguna, tarif, pembayaran, audit,
+ * pengumuman, geofence, dan titik penting (POI).
+ */
+
+import type {
+  Role,
+  UserStatus,
+  VehicleType,
+  MidtransMode,
+  PaymentMethod,
+  AnnouncementAudience,
+  AnnouncementSeverity,
+  PoiCategory
+} from './enums'
+import type { Driver } from './driver'
+
+/** Payload pembuatan pengguna oleh admin. */
+export interface CreateUserInput {
+  email?: string
+  phone?: string
+  full_name: string
+  password: string
+  roles: Role[]
+  driver?: {
+    license_number?: string
+    vehicle_type?: VehicleType
+    vehicle_plate?: string
+    vehicle_brand?: string
+    vehicle_color?: string
+  }
+}
+
+/** Pengguna hasil pembuatan oleh admin. */
+export interface AdminUser {
+  id: string
+  email?: string
+  phone?: string
+  full_name: string
+  roles: Role[]
+  status: UserStatus
+  driver?: Driver
+  created_at?: string
+}
+
+/** Konfigurasi tarif per jenis layanan. */
+export interface Pricing {
+  id: string
+  vehicle_type: VehicleType
+  base_fare: number
+  per_km: number
+  per_minute: number
+  minimum_fare: number
+  surge_multiplier: number
+  cancel_fee: number
+  active: boolean
+  updated_at?: string
+}
+
+/** Payload `PUT /api/v1/admin/pricing`. */
+export interface PricingInput {
+  vehicle_type: VehicleType
+  base_fare: number
+  per_km: number
+  per_minute?: number
+  minimum_fare: number
+  surge_multiplier?: number
+  cancel_fee?: number
+  active?: boolean
+}
+
+/** Konfigurasi pembayaran yang diatur admin. */
+export interface PaymentSettings {
+  cash_active: boolean
+  midtrans_active: boolean
+  midtrans_server_key: string
+  midtrans_client_key: string
+  midtrans_merchant_id: string
+  midtrans_mode: MidtransMode
+  /** Metode yang sedang aktif menurut server. */
+  methods?: PaymentMethod[]
+  updated_at?: string
+}
+
+/** Payload `PUT /api/v1/admin/payment`. */
+export interface PaymentSettingsInput {
+  cash_active: boolean
+  midtrans_active: boolean
+  midtrans_server_key?: string
+  midtrans_client_key?: string
+  midtrans_merchant_id?: string
+  midtrans_mode: MidtransMode
+}
+
+/** Catatan audit. */
+export interface AuditEntry {
+  id: number
+  actor_id?: string
+  actor_role?: string
+  action: string
+  entity: string
+  entity_id?: string
+  before?: Record<string, unknown> | null
+  after?: Record<string, unknown> | null
+  ip?: string
+  created_at?: string
+}
+
+/** Respons audit log. */
+export interface AuditResponse {
+  items: AuditEntry[]
+  total: number
+}
+
+/** Pengumuman operasional. */
+export interface Announcement {
+  id: string
+  title: string
+  body: string
+  audience: AnnouncementAudience
+  severity: AnnouncementSeverity
+  active: boolean
+  published_at?: string
+}
+
+/** Payload pembuatan pengumuman. */
+export interface AnnouncementInput {
+  title: string
+  body: string
+  audience?: AnnouncementAudience
+  severity?: AnnouncementSeverity
+}
+
+/** Kotak pembatas geofence. */
+export interface GeofenceBbox {
+  min_lat: number
+  min_lng: number
+  max_lat: number
+  max_lng: number
+}
+
+/** Konfigurasi geofence Talaud. */
+export interface Geofence {
+  name?: string
+  bbox?: GeofenceBbox
+  polygons?: number[][][]
+  updated_at?: string
+}
+
+/** Payload `PUT /api/v1/admin/geofence`. */
+export interface GeofenceInput {
+  polygons: number[][][]
+  bbox?: GeofenceBbox
+}
+
+/** Titik penting (POI) di Kepulauan Talaud. */
+export interface Poi {
+  id: string
+  name: string
+  category: PoiCategory
+  island: string
+  address?: string
+  lat: number
+  lng: number
+}
+
+/** Payload pembuatan/perubahan POI (tanpa `id`). */
+export interface PoiInput {
+  name: string
+  category: PoiCategory
+  island: string
+  address?: string
+  lat: number
+  lng: number
+}
+
+/** Respons daftar POI admin yang terpaginasi. */
+export interface PoiPage {
+  items: Poi[]
+  total: number
+  limit: number
+  offset: number
+}
+
+/** Parameter paginasi daftar POI admin. */
+export interface PoiFilters {
+  limit?: number
+  offset?: number
+}

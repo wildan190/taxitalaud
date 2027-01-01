@@ -1,0 +1,72 @@
+package com.jetamp.taxitalaud.data.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+
+// DTO autentikasi & akun pengguna.
+// Mengikuti kontrak OpenAPI di `api-go/docs/openapi.yaml`; setiap kolom opsional
+// diberi nilai bawaan agar JSON yang belum lengkap tetap dapat dideserialisasi.
+
+@Serializable
+data class AuthUser(
+    val id: String = "",
+    @SerialName("full_name") val fullName: String = "",
+    val roles: List<String> = emptyList(),
+    @SerialName("active_role") val activeRole: String = "PASSENGER",
+)
+
+@Serializable
+data class TokenPair(
+    @SerialName("access_token") val accessToken: String = "",
+    @SerialName("refresh_token") val refreshToken: String = "",
+    @SerialName("token_type") val tokenType: String = "Bearer",
+    @SerialName("expires_in") val expiresIn: Long = 0,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    @SerialName("refresh_expires_at") val refreshExpiresAt: String? = null,
+)
+
+@Serializable
+data class AuthSession(
+    val user: AuthUser,
+    val tokens: TokenPair,
+    @SerialName("driver_status") val driverStatus: String? = null,
+)
+
+@Serializable
+data class LoginRequest(val login: String, val password: String, val role: String? = null)
+
+@Serializable
+data class OtpRequestBody(val phone: String)
+
+@Serializable
+data class OtpRequestResponse(
+    @SerialName("expires_at") val expiresAt: String? = null,
+    @SerialName("dev_code") val devCode: String? = null,
+)
+
+@Serializable
+data class OtpVerifyBody(val phone: String, val code: String)
+
+@Serializable
+data class RefreshBody(@SerialName("refresh_token") val refreshToken: String)
+
+@Serializable
+data class SwitchRoleBody(val role: String)
+
+@Serializable
+data class ApiError(
+    val code: String = "",
+    val message: String = "",
+    val details: JsonElement? = null,
+    @SerialName("request_id") val requestId: String? = null,
+)
+
+@Serializable
+data class MeResponse(
+    val user: AuthUser,
+    val email: String = "",
+    val phone: String = "",
+    val status: String = "ACTIVE",
+    val driver: Driver? = null,
+)
