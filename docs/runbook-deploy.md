@@ -66,6 +66,11 @@ ACME_EMAIL=ops@taxi-talaud.example.com
 # Wajib memuat origin admin agar CORS mengizinkan panel memanggil API
 CORS_ALLOWED_ORIGINS=https://admin.taxi-talaud.example.com
 
+# Batas request per menit per klien (anti-DDoS) dan batas ketat endpoint
+# autentikasi per alamat IP (anti brute force).
+RATE_LIMIT_PER_MINUTE=240
+AUTH_RATE_LIMIT_PER_MINUTE=10
+
 # Dokumentasi API (opsional: lindungi dengan basic auth di produksi)
 DOCS_ENABLED=true
 DOCS_BASIC_USER=<user>
@@ -87,6 +92,22 @@ Pada deploy baru tabel `users` masih kosong sehingga panel admin belum dapat
 login. Isi `ADMIN_EMAIL` dan `ADMIN_PASSWORD` di `.env` (min. 8 karakter); saat
 container `api` start, server membuat akun ADMIN tersebut **hanya bila email
 belum terdaftar** — bersifat idempoten, jadi aman untuk restart berulang.
+
+### 3.2 Perlindungan anti-DDoS & brute force
+
+Seluruh `/api/v1` dibatasi lajunya lewat Redis (kunci per akun, atau per IP bila
+belum login) dengan `RATE_LIMIT_PER_MINUTE`. Endpoint autentikasi
+(`/auth/login`, `/auth/refresh`, `/auth/otp/verify`) memakai keranjang terpisah
+yang lebih ketat, `AUTH_RATE_LIMIT_PER_MINUTE` per alamat IP, agar kata sandi
+atau OTP tidak bisa ditebak berulang kali. Permintaan yang melebihi kuota
+dijawab `429 Too Many Requests` beserta header `Retry-After`, `X-RateLimit-Limit`,
+dan `X-RateLimit-Remaining`.
+
+Perlindungan lain yang sudah aktif di server: batas ukuran body, header keamanan
+(`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`), batas waktu
+baca/tulis HTTP (anti slowloris), serta CORS berbasis allowlist. Seluruh query
+database memakai parameter terikat (tidak ada nilai pengguna yang dirangkai ke
+teks SQL), sehingga aman terhadap SQL injection.
 
 ```bash
 # .env

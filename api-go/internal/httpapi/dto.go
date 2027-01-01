@@ -138,6 +138,14 @@ type poiListDTO struct {
 	Islands []string `json:"islands"`
 }
 
+// poiPageDTO adalah respons daftar POI admin yang terpaginasi.
+type poiPageDTO struct {
+	Items  []poiDTO `json:"items"`
+	Total  int      `json:"total"`
+	Limit  int      `json:"limit"`
+	Offset int      `json:"offset"`
+}
+
 func toPOIDTO(poi domain.POI) poiDTO {
 	return poiDTO{
 		ID: poi.ID, Name: poi.Name, Category: poi.Category, Island: poi.Island,

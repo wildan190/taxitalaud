@@ -45,6 +45,9 @@ type Config struct {
 
 	CORSAllowedOrigins []string
 	RateLimitPerMinute int
+	// Batas laju ketat khusus endpoint autentikasi (login/refresh/verifikasi OTP)
+	// per alamat IP, untuk meredam serangan brute force.
+	AuthRateLimitPerMinute int
 
 	DispatchSearchRadiusKM float64
 	DispatchMaxRadiusKM    float64
@@ -132,6 +135,9 @@ func Load() (*Config, error) {
 	if cfg.RateLimitPerMinute, err = getInt("RATE_LIMIT_PER_MINUTE", 240); err != nil {
 		return nil, err
 	}
+	if cfg.AuthRateLimitPerMinute, err = getInt("AUTH_RATE_LIMIT_PER_MINUTE", 10); err != nil {
+		return nil, err
+	}
 	if cfg.DispatchMaxCandidates, err = getInt("DISPATCH_MAX_CANDIDATES", 5); err != nil {
 		return nil, err
 	}
@@ -211,6 +217,9 @@ func (c *Config) Validate() error {
 	}
 	if c.OTPMaxAttempts <= 0 {
 		return fmt.Errorf("OTP_MAX_ATTEMPTS harus lebih besar dari nol")
+	}
+	if c.AuthRateLimitPerMinute <= 0 {
+		return fmt.Errorf("AUTH_RATE_LIMIT_PER_MINUTE harus lebih besar dari nol")
 	}
 	if c.DispatchMaxCandidates <= 0 {
 		return fmt.Errorf("DISPATCH_MAX_CANDIDATES harus lebih besar dari nol")

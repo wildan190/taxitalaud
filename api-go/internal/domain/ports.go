@@ -109,8 +109,9 @@ type POIRepository interface {
 	Nearby(ctx context.Context, center GeoPoint, radiusKM float64, limit int) ([]POI, error)
 	UpsertMany(ctx context.Context, pois []POI) (int, error)
 	Islands(ctx context.Context) ([]string, error)
-	// All mengambil seluruh POI (termasuk yang nonaktif) untuk panel admin.
-	All(ctx context.Context) ([]POI, error)
+	// ListAll mengambil POI (termasuk yang nonaktif) untuk panel admin dengan
+	// paginasi; mengembalikan baris halaman dan total keseluruhan.
+	ListAll(ctx context.Context, limit, offset int) ([]POI, int, error)
 	// Create menyimpan POI baru.
 	Create(ctx context.Context, p *POI) error
 	// Update mengubah POI yang sudah ada.

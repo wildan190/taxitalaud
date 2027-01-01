@@ -2,7 +2,7 @@
 /**
  * Manajemen titik penting (POI): daftar, tambah, ubah, hapus, dan pratinjau peta.
  */
-import type { ItemsResponse, Poi } from '~/types/api'
+import type { Poi, PoiPage } from '~/types/api'
 import type { MapMarker } from '~/utils/map'
 
 definePageMeta({
@@ -11,20 +11,35 @@ definePageMeta({
   pageDescription: 'Kelola titik penting seperti pelabuhan, pasar, dan bandara'
 })
 
+/** Jumlah baris per halaman. */
+const PAGE_SIZE = 20
+
 const api = useApi()
 const toast = useToast()
 const confirmDialog = useConfirm()
 
-const { data, pending, error, refresh } = useAsyncData<ItemsResponse<Poi>>(
+const offset = ref(0)
+
+const { data, pending, error, refresh } = useAsyncData<PoiPage>(
   'admin-pois',
-  () => api.listPois(),
-  { default: () => ({ items: [] }) }
+  () => api.listPois({ limit: PAGE_SIZE, offset: offset.value }),
+  {
+    default: () => ({ items: [], total: 0, limit: PAGE_SIZE, offset: 0 }),
+    watch: [offset]
+  }
 )
 
-/** Daftar POI terurut berdasarkan nama. */
+/** Daftar POI halaman saat ini, terurut berdasarkan nama. */
 const pois = computed<Poi[]>(() => {
   return [...(data.value?.items ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'id'))
 })
+
+/** Total POI untuk perhitungan navigasi halaman. */
+const total = computed(() => data.value?.total ?? 0)
+/** Apakah masih ada halaman berikutnya. */
+const hasNext = computed(() => offset.value + PAGE_SIZE < total.value)
+/** Apakah bisa mundur satu halaman. */
+const hasPrev = computed(() => offset.value > 0)
 
 /** Definisi kolom tabel POI. */
 const columns = [
@@ -64,16 +79,9 @@ function openEdit(poi: Poi) {
   dialogOpen.value = true
 }
 
-/** Menggabungkan POI hasil simpan ke daftar tanpa memuat ulang seluruh data. */
-function handleSaved(saved: Poi) {
-  const items = data.value?.items ?? []
-  const index = items.findIndex(item => item.id === saved.id)
-  if (index >= 0) {
-    items.splice(index, 1, saved)
-  } else {
-    items.push(saved)
-  }
-  data.value = { items }
+/** Setelah POI disimpan, muat ulang halaman agar total & urutan tetap sinkron. */
+function handleSaved() {
+  refresh()
 }
 
 /** Menghapus POI setelah dikonfirmasi. */
@@ -88,7 +96,13 @@ async function remove(poi: Poi) {
 
   try {
     await api.deletePoi(poi.id)
-    data.value = { items: (data.value?.items ?? []).filter(item => item.id !== poi.id) }
+    // Bila baris terakhir halaman ini terhapus, mundur satu halaman; jika tidak,
+    // cukup muat ulang agar total dan isi halaman tetap sinkron.
+    if (pois.value.length === 1 && offset.value > 0) {
+      offset.value = Math.max(0, offset.value - PAGE_SIZE)
+    } else {
+      await refresh()
+    }
     toast.add({
       title: 'POI dihapus',
       description: `${poi.name} telah dihapus dari data titik penting.`,
@@ -127,7 +141,7 @@ async function remove(poi: Poi) {
               color="neutral"
               variant="subtle"
             >
-              {{ pois.length }}
+              {{ total }}
             </UBadge>
           </div>
           <div class="flex items-center gap-2">
@@ -210,6 +224,32 @@ async function remove(poi: Poi) {
           />
         </template>
       </UTable>
+
+      <template #footer>
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs text-dimmed tabular-nums">
+            Menampilkan {{ pois.length }} dari {{ total }} POI
+          </p>
+          <div class="flex gap-2">
+            <UButton
+              color="neutral"
+              variant="subtle"
+              icon="i-lucide-chevron-left"
+              label="Sebelumnya"
+              :disabled="!hasPrev"
+              @click="offset = Math.max(0, offset - PAGE_SIZE)"
+            />
+            <UButton
+              color="neutral"
+              variant="subtle"
+              trailing-icon="i-lucide-chevron-right"
+              label="Berikutnya"
+              :disabled="!hasNext"
+              @click="offset += PAGE_SIZE"
+            />
+          </div>
+        </div>
+      </template>
     </UCard>
 
     <TalaudMap :markers="markers" />

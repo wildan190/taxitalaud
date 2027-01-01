@@ -165,12 +165,25 @@ func (r *POIRepository) Islands(ctx context.Context) ([]string, error) {
 	return islands, nil
 }
 
-// All mengambil seluruh titik penting (termasuk yang nonaktif) untuk panel admin.
-func (r *POIRepository) All(ctx context.Context) ([]domain.POI, error) {
-	const query = `SELECT ` + poiColumns + ` FROM pois ORDER BY name`
-	rows, err := r.db.QueryContext(ctx, query)
+// ListAll mengambil titik penting (termasuk yang nonaktif) untuk panel admin
+// dengan paginasi. Mengembalikan baris halaman dan total keseluruhan.
+func (r *POIRepository) ListAll(ctx context.Context, limit, offset int) ([]domain.POI, int, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
+
+	var total int
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pois`).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("hitung poi: %w", err)
+	}
+
+	const query = `SELECT ` + poiColumns + ` FROM pois ORDER BY name LIMIT $1 OFFSET $2`
+	rows, err := r.db.QueryContext(ctx, query, limit, offset)
 	if err != nil {
-		return nil, fmt.Errorf("daftar poi: %w", err)
+		return nil, 0, fmt.Errorf("daftar poi: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -178,14 +191,14 @@ func (r *POIRepository) All(ctx context.Context) ([]domain.POI, error) {
 	for rows.Next() {
 		poi, err := scanPOI(rows)
 		if err != nil {
-			return nil, fmt.Errorf("baca poi: %w", err)
+			return nil, 0, fmt.Errorf("baca poi: %w", err)
 		}
 		pois = append(pois, *poi)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterasi poi: %w", err)
+		return nil, 0, fmt.Errorf("iterasi poi: %w", err)
 	}
-	return pois, nil
+	return pois, total, nil
 }
 
 // Create menyimpan titik penting baru.

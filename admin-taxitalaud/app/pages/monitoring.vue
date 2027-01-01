@@ -52,11 +52,12 @@ const { data: geofence } = useAsyncData(
   () => api.getGeofence()
 )
 
-// Daftar pulau diambil dari data POI agar tidak mengarang nama pulau.
+// Daftar POI diambil untuk menghimpun pilihan pulau. Daftar admin kini
+// terpaginasi, sehingga dipakai limit tinggi agar seluruh pulau terwakili.
 const { data: poiData } = useAsyncData(
   'admin-monitoring-pois',
-  () => api.listPois(),
-  { default: () => ({ items: [] }) }
+  () => api.listPois({ limit: 200 }),
+  { default: () => ({ items: [], total: 0, limit: 200, offset: 0 }) }
 )
 
 /** Pilihan pulau: opsi "semua" diikuti pulau unik dari data POI. */

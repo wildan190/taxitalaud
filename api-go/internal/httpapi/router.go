@@ -92,11 +92,15 @@ func New(deps Deps) http.Handler {
 		r.Use(middleware.RateLimit(deps.RateLimiter, "api", cfg.RateLimitPerMinute, time.Minute, middleware.RateLimitByUser))
 
 		// --- Endpoint publik ---
-		r.Post("/auth/login", s.login)
-		r.Post("/auth/refresh", s.refresh)
+		// Batas ketat per alamat IP khusus endpoint autentikasi, untuk menahan
+		// brute force (menebak kata sandi/OTP berulang kali).
+		authLimit := middleware.RateLimit(deps.RateLimiter, "auth", cfg.AuthRateLimitPerMinute, time.Minute, middleware.RateLimitByIP)
+
+		r.With(authLimit).Post("/auth/login", s.login)
+		r.With(authLimit).Post("/auth/refresh", s.refresh)
 		r.With(middleware.RateLimit(deps.RateLimiter, "otp", 10, time.Minute, middleware.RateLimitByIP)).
 			Post("/auth/otp/request", s.requestOTP)
-		r.Post("/auth/otp/verify", s.verifyOTP)
+		r.With(authLimit).Post("/auth/otp/verify", s.verifyOTP)
 		r.Get("/geofence/talaud", s.publicGeofence)
 		r.Get("/pois", s.listPOIs)
 

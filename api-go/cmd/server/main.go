@@ -179,12 +179,16 @@ func run() error {
 		Verifier:      tokenManager,
 	})
 
-	// Read/Write timeout dibiarkan nol agar koneksi WebSocket tidak diputus
-	// oleh tenggat HTTP; perlindungannya diatur hub realtime sendiri.
+	// Batas waktu baca/tulis menahan klien lambat (slowloris) yang menggantung
+	// koneksi sebagai bagian serangan DoS. Aman untuk WebSocket: setelah upgrade,
+	// gorilla/websocket memanggil SetDeadline(kosong) sehingga tenggat HTTP
+	// dihapus dan koneksi realtime dikelola hub sendiri.
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 	}

@@ -371,9 +371,10 @@ func (s *Service) Announcements(ctx context.Context, activeOnly bool, limit int)
 	return s.announcements.List(ctx, "", activeOnly, limit)
 }
 
-// POIs mengambil seluruh titik penting (termasuk nonaktif) untuk panel admin.
-func (s *Service) POIs(ctx context.Context) ([]domain.POI, error) {
-	return s.pois.All(ctx)
+// POIs mengambil titik penting (termasuk nonaktif) untuk panel admin dengan
+// paginasi, sekaligus total keseluruhan untuk navigasi halaman.
+func (s *Service) POIs(ctx context.Context, limit, offset int) ([]domain.POI, int, error) {
+	return s.pois.ListAll(ctx, limit, offset)
 }
 
 // CreatePOI membuat titik penting baru.

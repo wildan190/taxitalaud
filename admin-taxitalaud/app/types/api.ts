@@ -489,6 +489,20 @@ export interface PoiInput {
   lng: number
 }
 
+/** Respons daftar POI admin yang terpaginasi. */
+export interface PoiPage {
+  items: Poi[]
+  total: number
+  limit: number
+  offset: number
+}
+
+/** Parameter paginasi daftar POI admin. */
+export interface PoiFilters {
+  limit?: number
+  offset?: number
+}
+
 // --- Respons pembungkus ------------------------------------------------------
 
 /** Respons berisi daftar sederhana. */

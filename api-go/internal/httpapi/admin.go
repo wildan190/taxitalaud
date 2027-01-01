@@ -468,14 +468,19 @@ func (s *server) adminCreateAnnouncement(w http.ResponseWriter, r *http.Request)
 	httpx.JSON(w, r, http.StatusCreated, toAnnouncementDTO(*announcement))
 }
 
-// adminPOIs mengembalikan seluruh titik penting (termasuk nonaktif) untuk admin.
+// adminPOIs mengembalikan daftar titik penting (termasuk nonaktif) untuk admin.
 func (s *server) adminPOIs(w http.ResponseWriter, r *http.Request) {
-	items, err := s.deps.Admin.POIs(r.Context())
+	limit := queryInt(r, "limit", 20, 200)
+	offset := queryInt(r, "offset", 0, 0)
+
+	items, total, err := s.deps.Admin.POIs(r.Context(), limit, offset)
 	if err != nil {
 		httpx.Error(w, r, err)
 		return
 	}
-	httpx.JSON(w, r, http.StatusOK, poiListDTO{Items: toPOIDTOs(items), Islands: []string{}})
+	httpx.JSON(w, r, http.StatusOK, poiPageDTO{
+		Items: toPOIDTOs(items), Total: total, Limit: limit, Offset: offset,
+	})
 }
 
 type adminPOIBody struct {

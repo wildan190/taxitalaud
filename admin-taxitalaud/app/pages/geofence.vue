@@ -199,7 +199,7 @@ function reset() {
       </div>
 
       <div class="space-y-4 lg:col-span-2">
-        <UCard :ui="{ body: 'space-y-4' }">
+        <UCard :ui="{ body: 'max-h-[520px] space-y-4 overflow-y-auto' }">
           <template #header>
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2">

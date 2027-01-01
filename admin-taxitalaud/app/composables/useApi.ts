@@ -22,7 +22,9 @@ import type {
   PaymentSettings,
   PaymentSettingsInput,
   Poi,
+  PoiFilters,
   PoiInput,
+  PoiPage,
   Pricing,
   PricingInput,
   ReadyResponse,
@@ -156,7 +158,8 @@ export function useApi() {
 
     // --- Titik penting (POI) ----------------------------------------------
     /** `GET /api/v1/admin/pois` */
-    listPois: () => request<ItemsResponse<Poi>>('/api/v1/admin/pois'),
+    listPois: (filters: PoiFilters = {}) =>
+      request<PoiPage>('/api/v1/admin/pois', { query: { ...filters } }),
     /** `POST /api/v1/admin/pois` */
     createPoi: (input: PoiInput) =>
       request<Poi>('/api/v1/admin/pois', { method: 'POST', body: input }),
