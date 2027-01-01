@@ -1,0 +1,199 @@
+# docker-compose.prod.yml
+# Stack produksi Taxi Talaud: PostgreSQL+PostGIS, Redis, API Go, Admin Nuxt,
+# dan Caddy (TLS otomatis + reverse proxy).
+#
+# ===========================================================================
+# CATATAN PENTING SEBELUM MENJALANKAN DI PRODUKSI
+# ---------------------------------------------------------------------------
+# 1. File ini TIDAK mempublikasikan port `db` (5432) maupun `redis` (6379) ke
+#    host. Keduanya hanya dapat diakses dari jaringan internal `talaud`.
+# 2. Pada `.env` produksi, arahkan DB_DSN dan REDIS_ADDR ke NAMA SERVICE compose
+#    (bukan localhost), contoh:
+#        DB_DSN=postgres://talaud:<password-kuat>@db:5432/talaud?sslmode=disable
+#        REDIS_ADDR=redis:6379
+#    Host `db` dan `redis` = nama service di bawah ini.
+# 3. Setel APP_ENV=production dan ganti JWT_SECRET dengan nilai acak panjang.
+# 4. Isi DOMAIN, ADMIN_DOMAIN, dan ACME_EMAIL pada `.env`; Caddy menerbitkan
+#    sertifikat Let's Encrypt otomatis dan menyimpannya di volume `caddydata`.
+#    Tambahkan https://${ADMIN_DOMAIN} ke CORS_ALLOWED_ORIGINS agar panel admin
+#    dapat memanggil API.
+# 5. Kredensial Postgres (POSTGRES_USER/POSTGRES_PASSWORD/POSTGRES_DB) juga
+#    dibaca dari `.env` oleh service `db`.
+# 6. Jalankan dengan (perhatikan --env-file agar interpolasi .env terbaca):
+#      docker compose --env-file .env -f infra/compose/docker-compose.prod.yml up -d --build
+#    atau cukup:  make prod-up   (sudah menyertakan --env-file .env)
+# ===========================================================================
+
+name: talaud-prod
+
+# Opsi logging default untuk seluruh service: JSON terbatas ukuran.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-talaud}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-talaud}
+      POSTGRES_DB: ${POSTGRES_DB:-talaud}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-talaud} -d ${POSTGRES_DB:-talaud}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1g
+        reservations:
+          memory: 256m
+    logging: *default-logging
+    networks:
+      - talaud
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512m
+        reservations:
+          memory: 128m
+    logging: *default-logging
+    networks:
+      - talaud
+
+  api:
+    # Bila API_IMAGE diisi (mis. ghcr.io/<owner>/<repo>/api:v1.0.0), server dapat
+    # menarik image hasil build GitHub Actions tanpa membangun lokal:
+    #   docker compose ... pull api && docker compose ... up -d
+    # Kosongkan untuk membangun lokal (make prod-up --build).
+    image: ${API_IMAGE:-talaud-api:local}
+    build:
+      context: ../../api-go
+      dockerfile: Dockerfile
+      target: prod
+    restart: always
+    stop_grace_period: 20s
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - ../../.env
+    environment:
+      # Nilai ini selalu menang atas `.env` agar penamaan host internal benar.
+      DB_DSN: postgres://${POSTGRES_USER:-talaud}:${POSTGRES_PASSWORD:-talaud}@db:5432/${POSTGRES_DB:-talaud}?sslmode=disable
+      REDIS_ADDR: redis:6379
+    expose:
+      - "8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 512m
+        reservations:
+          memory: 128m
+    logging: *default-logging
+    networks:
+      - talaud
+
+  admin:
+    # Sama seperti `api`: isi ADMIN_IMAGE agar image dari GHCR dipakai apa adanya.
+    image: ${ADMIN_IMAGE:-talaud-admin:local}
+    build:
+      context: ../../admin-taxitalaud
+      dockerfile: Dockerfile
+      target: prod
+    restart: always
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      # Alamat API publik yang dipanggil peramban panel admin.
+      NUXT_PUBLIC_API_BASE: https://${DOMAIN}
+    expose:
+      - "3000"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512m
+        reservations:
+          memory: 128m
+    logging: *default-logging
+    networks:
+      - talaud
+
+  caddy:
+    image: caddy:2-alpine
+    restart: always
+    depends_on:
+      api:
+        condition: service_started
+      admin:
+        condition: service_started
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - caddydata:/data
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    logging: *default-logging
+    networks:
+      - talaud
+
+# Caddyfile di-inline; nilai ${DOMAIN}, ${ADMIN_DOMAIN}, dan ${ACME_EMAIL}
+# diinterpolasi oleh docker compose saat startup.
+configs:
+  caddyfile:
+    content: |
+      {
+          email ${ACME_EMAIL}
+      }
+
+      ${DOMAIN} {
+          encode gzip
+          reverse_proxy api:8080
+      }
+
+      ${ADMIN_DOMAIN} {
+          encode gzip
+          reverse_proxy admin:3000
+      }
+
+volumes:
+  pgdata:
+  redisdata:
+  caddydata:
+
+networks:
+  talaud:
+    name: talaud

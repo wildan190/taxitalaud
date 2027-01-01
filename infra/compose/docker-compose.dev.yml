@@ -1,0 +1,80 @@
+# docker-compose.dev.yml
+# Stack pengembangan Taxi Talaud: PostgreSQL+PostGIS, Redis, dan API Go.
+# Jalankan dari root repo, contoh:  make up
+#
+# Catatan: path relatif dihitung dari folder infra/compose ini.
+# Nilai DB_DSN / REDIS_ADDR di bawah menunjuk ke nama service compose
+# (db, redis) sehingga container API dapat saling terhubung.
+
+name: talaud-dev
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: talaud-db-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: talaud
+      POSTGRES_PASSWORD: talaud
+      POSTGRES_DB: talaud
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U talaud -d talaud"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - talaud
+
+  redis:
+    image: redis:7-alpine
+    container_name: talaud-redis-dev
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    networks:
+      - talaud
+
+  api:
+    build:
+      context: ../../api-go
+      dockerfile: Dockerfile
+      target: dev
+    container_name: talaud-api-dev
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - ../../.env
+    environment:
+      # Override host agar menunjuk ke nama service compose, bukan localhost.
+      DB_DSN: postgres://talaud:talaud@db:5432/talaud?sslmode=disable
+      REDIS_ADDR: redis:6379
+    ports:
+      - "8080:8080"
+    networks:
+      - talaud
+
+volumes:
+  pgdata:
+  redisdata:
+
+networks:
+  talaud:
+    name: talaud

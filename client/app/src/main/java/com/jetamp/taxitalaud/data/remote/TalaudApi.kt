@@ -1,0 +1,148 @@
+package com.jetamp.taxitalaud.data.remote
+
+import com.jetamp.taxitalaud.data.model.AnnouncementPage
+import com.jetamp.taxitalaud.data.model.AuthSession
+import com.jetamp.taxitalaud.data.model.CancelBody
+import com.jetamp.taxitalaud.data.model.CreateTripRequest
+import com.jetamp.taxitalaud.data.model.Driver
+import com.jetamp.taxitalaud.data.model.DriverStatusBody
+import com.jetamp.taxitalaud.data.model.EarningsResponse
+import com.jetamp.taxitalaud.data.model.EstimateRequest
+import com.jetamp.taxitalaud.data.model.EstimateResponse
+import com.jetamp.taxitalaud.data.model.Geofence
+import com.jetamp.taxitalaud.data.model.LocationAck
+import com.jetamp.taxitalaud.data.model.LocationBody
+import com.jetamp.taxitalaud.data.model.LoginRequest
+import com.jetamp.taxitalaud.data.model.MeResponse
+import com.jetamp.taxitalaud.data.model.OfferPage
+import com.jetamp.taxitalaud.data.model.OtpRequestBody
+import com.jetamp.taxitalaud.data.model.OtpRequestResponse
+import com.jetamp.taxitalaud.data.model.OtpVerifyBody
+import com.jetamp.taxitalaud.data.model.PaymentIntentResponse
+import com.jetamp.taxitalaud.data.model.PoiPage
+import com.jetamp.taxitalaud.data.model.RatingBody
+import com.jetamp.taxitalaud.data.model.RatingResponse
+import com.jetamp.taxitalaud.data.model.RefreshBody
+import com.jetamp.taxitalaud.data.model.RouteResponse
+import com.jetamp.taxitalaud.data.model.SwitchRoleBody
+import com.jetamp.taxitalaud.data.model.TripPage
+import com.jetamp.taxitalaud.data.model.TripResponse
+import com.jetamp.taxitalaud.data.model.TripStatusBody
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+// Kontrak REST Taxi Talaud. Bentuk endpoint & payload mengikuti openapi.yaml.
+interface TalaudApi {
+
+    // --- Auth ---
+    @POST("api/v1/auth/login")
+    suspend fun login(@Body body: LoginRequest): AuthSession
+
+    @POST("api/v1/auth/otp/request")
+    suspend fun otpRequest(@Body body: OtpRequestBody): OtpRequestResponse
+
+    @POST("api/v1/auth/otp/verify")
+    suspend fun otpVerify(@Body body: OtpVerifyBody): AuthSession
+
+    @POST("api/v1/auth/refresh")
+    suspend fun refresh(@Body body: RefreshBody): AuthSession
+
+    @POST("api/v1/auth/switch-role")
+    suspend fun switchRole(@Body body: SwitchRoleBody): AuthSession
+
+    @POST("api/v1/auth/logout")
+    suspend fun logout(@Body body: RefreshBody)
+
+    @GET("api/v1/auth/me")
+    suspend fun me(): MeResponse
+
+    // --- Wilayah & referensi ---
+    @GET("api/v1/geofence/talaud")
+    suspend fun geofence(): Geofence
+
+    @GET("api/v1/pois")
+    suspend fun pois(
+        @Query("island") island: String? = null,
+        @Query("category") category: String? = null,
+        @Query("q") q: String? = null,
+        @Query("near") near: String? = null,
+        @Query("radius_km") radiusKm: Double? = null,
+        @Query("limit") limit: Int? = null,
+    ): PoiPage
+
+    @GET("api/v1/announcements")
+    suspend fun announcements(@Query("limit") limit: Int? = null): AnnouncementPage
+
+    // --- Trips (penumpang) ---
+    @POST("api/v1/trips/estimate")
+    suspend fun estimate(@Body body: EstimateRequest): EstimateResponse
+
+    @POST("api/v1/trips")
+    suspend fun createTrip(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: CreateTripRequest,
+    ): TripResponse
+
+    @GET("api/v1/trips/history")
+    suspend fun tripHistory(
+        @Query("limit") limit: Int? = null,
+        @Query("offset") offset: Int? = null,
+    ): TripPage
+
+    @POST("api/v1/trips/{tripId}/rating")
+    suspend fun rateTrip(
+        @Path("tripId") tripId: String,
+        @Body body: RatingBody,
+    ): RatingResponse
+
+    @GET("api/v1/trips/{tripId}")
+    suspend fun trip(@Path("tripId") tripId: String): TripResponse
+
+    // Meminta intent pembayaran Midtrans Snap untuk sebuah perjalanan.
+    @POST("api/v1/trips/{tripId}/payment/intent")
+    suspend fun paymentIntent(@Path("tripId") tripId: String): PaymentIntentResponse
+
+    // Geometri rute perjalanan (untuk digambar sebagai polyline di peta).
+    @GET("api/v1/trips/{tripId}/route")
+    suspend fun tripRoute(@Path("tripId") tripId: String): RouteResponse
+
+    @POST("api/v1/trips/{tripId}/cancel")
+    suspend fun cancelTrip(
+        @Path("tripId") tripId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: CancelBody,
+    ): TripResponse
+
+    @POST("api/v1/trips/{tripId}/status")
+    suspend fun updateTripStatus(
+        @Path("tripId") tripId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: TripStatusBody,
+    ): TripResponse
+
+    // --- Driver ---
+    @GET("api/v1/driver/me")
+    suspend fun driverMe(): Driver
+
+    @POST("api/v1/driver/status")
+    suspend fun driverStatus(@Body body: DriverStatusBody): Driver
+
+    @POST("api/v1/driver/location")
+    suspend fun driverLocation(@Body body: LocationBody): LocationAck
+
+    @GET("api/v1/driver/offers")
+    suspend fun driverOffers(): OfferPage
+
+    @POST("api/v1/driver/offers/{tripId}/accept")
+    suspend fun acceptOffer(@Path("tripId") tripId: String): TripResponse
+
+    @POST("api/v1/driver/offers/{tripId}/reject")
+    suspend fun rejectOffer(@Path("tripId") tripId: String)
+
+    @GET("api/v1/driver/earnings")
+    suspend fun driverEarnings(@Query("date") date: String? = null): EarningsResponse
+}

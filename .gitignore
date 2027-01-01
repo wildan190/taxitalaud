@@ -1,0 +1,35 @@
+# --- Rahasia / konfigurasi lokal ---
+.env
+*.local
+local.properties
+
+# --- macOS & editor ---
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# --- Go (api-go) ---
+coverage.out
+coverage.html
+*.test
+api-go/bin/
+
+# --- Android / Gradle (client) ---
+.gradle/
+build/
+captures/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# --- Node / Nuxt (admin-taxitalaud) ---
+node_modules/
+.nuxt/
+.output/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.log

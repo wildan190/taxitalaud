@@ -1,0 +1,65 @@
+# Aturan keep R8 untuk build release (diobfuscate).
+# AGP menggabungkan seluruh berkas di src/main/keepRules/ lalu meneruskannya ke R8.
+# Dokumentasi: https://d.android.com/r/tools/r8/keep-rules
+#
+# Tujuan: kode aplikasi (com.jetamp.taxitalaud.**) ikut di-shrink & obfuscate,
+# namun serialisasi JSON dan pemanggilan HTTP tetap berfungsi saat runtime.
+
+# ---------------------------------------------------------------------------
+# Atribut umum
+# ---------------------------------------------------------------------------
+# Signature dibutuhkan Retrofit untuk membaca tipe generik (mis. Call<T>,
+# suspend fun): tanpa ini, endpoint bertipe generik bisa gagal saat runtime.
+-keepattributes Signature, InnerClasses, EnclosingMethod
+-keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
+-keepattributes *Annotation*, AnnotationDefault
+
+# ---------------------------------------------------------------------------
+# Kotlinx Serialization
+# Cadangan eksplisit bila aturan consumer dari artifact tidak terbaca.
+# ---------------------------------------------------------------------------
+-dontnote kotlinx.serialization.**
+
+# Simpan serializer yang dihasilkan kompilator (@Serializable).
+-keepclassmembers class **$$serializer {
+    *;
+}
+-keepclasseswithmembers class com.jetamp.taxitalaud.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class com.jetamp.taxitalaud.data.model.**$$serializer {
+    *;
+}
+-keepclassmembers class com.jetamp.taxitalaud.data.model.** {
+    *** Companion;
+}
+
+# ---------------------------------------------------------------------------
+# Retrofit
+# Simpan anotasi @GET/@POST/... pada interface API agar endpoint tetap terbaca.
+# ---------------------------------------------------------------------------
+-keepclassmembers,allowshrinking,allowobfuscation interface * {
+    @retrofit2.http.* <methods>;
+}
+-dontwarn javax.annotation.**
+-dontwarn kotlin.Unit
+-dontwarn retrofit2.KotlinExtensions
+-dontwarn retrofit2.KotlinExtensions$*
+-dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement
+
+# ---------------------------------------------------------------------------
+# Android Lifecycle ViewModel
+# viewModel() membuat instance via refleksi konstruktor kosong; nama kelas boleh
+# diobfuscate, tetapi konstruktor tanpa argumen harus dipertahankan.
+# ---------------------------------------------------------------------------
+-keepclassmembers,allowobfuscation class * extends androidx.lifecycle.ViewModel {
+    <init>();
+}
+
+# ---------------------------------------------------------------------------
+# osmdroid (peta OpenStreetMap)
+# Sumber ubin dan kelas overlay dimuat secara longgar/reflektif; jaga agar
+# nama kelas tetap utuh saat build release (obfuscate).
+# ---------------------------------------------------------------------------
+-keep class org.osmdroid.** { *; }
+-dontwarn org.osmdroid.**

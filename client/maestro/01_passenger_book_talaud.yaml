@@ -1,0 +1,48 @@
+# client/maestro/01_passenger_book_talaud.yaml
+# Skenario E2E: penumpang masuk, memilih titik jemput/tujuan di dalam Talaud,
+# menghitung estimasi tarif, lalu memesan taksi (spec §7.2).
+#
+# Prasyarat:
+#   - Stack dev berjalan (`make dev`) dan data uji dimuat (`make seed`).
+#   - Emulator memetakan 10.0.2.2 -> localhost sehingga API di :8080 terjangkau.
+appId: com.jetamp.taxitalaud
+name: "01 Penumpang memesan taksi di Talaud"
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Taxi Talaud"
+
+# Masuk dengan akun penumpang contoh.
+- tapOn: "Email atau nomor telepon"
+- inputText: "passenger@taxitalaud.test"
+- tapOn: "Kata sandi"
+- inputText: "Passenger#2026"
+- tapOn: "Masuk"
+
+# Layar penumpang tampil.
+- assertVisible:
+    id: "card_booking"
+
+# Pilih titik jemput dari daftar POI Talaud.
+- tapOn:
+    id: "btn_select_pickup"
+- tapOn: "Bandara Melonguane"
+
+# Pilih tujuan.
+- tapOn:
+    id: "btn_select_dropoff"
+- tapOn: "Pelabuhan Beo"
+
+# Hitung estimasi tarif.
+- tapOn:
+    id: "btn_estimate"
+- assertVisible: "Tarif Taksi"
+
+# Pesan taksi.
+- tapOn:
+    id: "btn_book"
+
+# Perjalanan aktif tampil dan menunggu driver.
+- assertVisible:
+    id: "card_active_trip"
+- assertVisible: "Mencari driver"

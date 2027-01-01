@@ -1,0 +1,125 @@
+package com.jetamp.taxitalaud.ui.auth
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.jetamp.taxitalaud.data.local.TokenStore
+import com.jetamp.taxitalaud.data.local.toSession
+import com.jetamp.taxitalaud.data.model.AuthSession
+import com.jetamp.taxitalaud.data.repo.TalaudRepository
+import com.jetamp.taxitalaud.di.AppGraph
+import com.jetamp.taxitalaud.realtime.RealtimeClient
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+// Status layar autentikasi.
+data class AuthUiState(
+    val loading: Boolean = false,
+    val error: String? = null,
+    val info: String? = null,
+    // Bila terisi, UI menampilkan langkah verifikasi OTP untuk nomor ini.
+    val otpPhone: String? = null,
+)
+
+// Menangani login password, login OTP, pergantian peran, dan logout.
+class AuthViewModel(
+    private val repo: TalaudRepository = AppGraph.container.repository,
+    private val store: TokenStore = AppGraph.container.tokenStore,
+    private val realtime: RealtimeClient = AppGraph.container.realtime,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(AuthUiState())
+    val state: StateFlow<AuthUiState> = _state.asStateFlow()
+
+    val session = store.session
+
+    fun login(login: String, password: String) {
+        if (login.isBlank() || password.isBlank()) {
+            _state.update { it.copy(error = "Email/telepon dan kata sandi wajib diisi.") }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null, info = null) }
+            runCatching { repo.login(login, password) }
+                .onSuccess { applySession(it) }
+                .onFailure { fail(it) }
+        }
+    }
+
+    fun requestOtp(phone: String) {
+        if (phone.isBlank()) {
+            _state.update { it.copy(error = "Nomor telepon wajib diisi.") }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null, info = null) }
+            runCatching { repo.otpRequest(phone) }
+                .onSuccess { resp ->
+                    val hint = resp.devCode?.let { "Kode OTP (dev): $it" } ?: "Kode OTP telah dikirim."
+                    _state.update {
+                        it.copy(loading = false, otpPhone = phone.trim(), info = hint, error = null)
+                    }
+                }
+                .onFailure { fail(it) }
+        }
+    }
+
+    fun verifyOtp(code: String) {
+        val phone = _state.value.otpPhone ?: return
+        if (code.isBlank()) {
+            _state.update { it.copy(error = "Masukkan kode OTP.") }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            runCatching { repo.otpVerify(phone, code) }
+                .onSuccess { applySession(it) }
+                .onFailure { fail(it) }
+        }
+    }
+
+    fun cancelOtp() {
+        _state.update { it.copy(otpPhone = null, info = null, error = null) }
+    }
+
+    // Berpindah peran aktif (PASSENGER <-> DRIVER). Token baru diterbitkan server.
+    fun switchRole(role: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            runCatching { repo.switchRole(role) }
+                .onSuccess { applySession(it) }
+                .onFailure { fail(it) }
+        }
+    }
+
+    fun logout() {
+        val refresh = store.current()?.refreshToken
+        viewModelScope.launch {
+            if (!refresh.isNullOrBlank()) {
+                runCatching { repo.logout(refresh) }
+            }
+            realtime.close()
+            store.clear()
+            _state.update { AuthUiState() }
+        }
+    }
+
+    fun dismissMessages() {
+        _state.update { it.copy(error = null, info = null) }
+    }
+
+    private fun applySession(session: AuthSession) {
+        val saved = session.toSession()
+        store.save(saved)
+        realtime.connect(saved.accessToken)
+        _state.update { AuthUiState() }
+    }
+
+    private fun fail(error: Throwable) {
+        _state.update {
+            it.copy(loading = false, error = error.message ?: "Terjadi kesalahan tak terduga.")
+        }
+    }
+}

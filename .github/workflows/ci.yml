@@ -1,0 +1,435 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Job berat (emulator Android) hanya jalan pada dispatch/schedule agar PR cepat.
+  workflow_dispatch:
+  schedule:
+    # Setiap hari 18:00 UTC (01:00 WITA) untuk uji instrumen + Maestro terjadwal.
+    - cron: '0 18 * * *'
+
+# Batalkan run lama pada ref yang sama agar tidak menumpuk.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # -------------------------------------------------------------------------
+  # API Go: vet, unit test dengan coverage gate, dan kompilasi.
+  # -------------------------------------------------------------------------
+  api-go:
+    name: API Go (vet, test, coverage, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api-go
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: api-go/go.mod
+          cache-dependency-path: api-go/go.sum
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test dengan cakupan
+        run: go test ./... -coverprofile=coverage.out -covermode=atomic
+
+      # Gerbang cakupan: gagalkan CI bila total cakupan turun di bawah ambang.
+      # Ambang 4% dipilih secara realistik: cakupan nyata saat gerbang dibuat
+      # adalah 4.6% (mayoritas package belum punya unit test), lalu dibulatkan
+      # ke bawah agar stabil namun tetap mencegah penurunan cakupan.
+      - name: Gerbang cakupan (minimum 4%)
+        run: |
+          total=$(go tool cover -func=coverage.out | tail -1 | awk '{print $3}' | tr -d '%')
+          echo "Total cakupan: ${total}% (ambang minimum 4%)"
+          if awk "BEGIN{exit !(${total} >= 4)}"; then
+            echo "Cakupan memenuhi ambang minimum."
+          else
+            echo "::error::Cakupan ${total}% di bawah ambang minimum 4%."
+            exit 1
+          fi
+
+      - name: go build
+        run: go build ./...
+
+      - name: Ringkasan cakupan
+        if: always()
+        run: |
+          if [ -f coverage.out ]; then
+            {
+              echo "### Cakupan unit test API Go"
+              echo '```'
+              go tool cover -func=coverage.out | tail -5
+              echo '```'
+              echo "Ambang minimum: **4%**."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Unggah artefak cakupan
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-go-coverage
+          path: api-go/coverage.out
+          if-no-files-found: ignore
+
+  # -------------------------------------------------------------------------
+  # Android: unit test (JUnit) dan build APK debug (Compose).
+  # SDK Android sudah tersedia pada runner ubuntu-latest (ANDROID_HOME).
+  # -------------------------------------------------------------------------
+  android-app:
+    name: Android (unit test, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit test (JUnit)
+        run: ./gradlew testDebugUnitTest --console=plain
+
+      - name: Build APK debug
+        run: ./gradlew assembleDebug --console=plain
+
+      - name: Unggah artefak APK debug
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: client/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
+
+  # -------------------------------------------------------------------------
+  # Admin Nuxt: lint, typecheck, unit test (Vitest + coverage gate), dan build.
+  # -------------------------------------------------------------------------
+  admin-nuxt:
+    name: Admin Nuxt (lint, typecheck, test, coverage, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin-taxitalaud
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pasang pnpm
+        run: npm install -g pnpm@10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: admin-taxitalaud/pnpm-lock.yaml
+
+      - name: Install dependency
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      # Gerbang cakupan Vitest ditegakkan lewat `thresholds` di vitest.config.ts
+      # (stmt/branch/line 65%, fungsi 85%), dibulatkan ke bawah dari cakupan
+      # nyata app/utils (stmt/line 70.4%, branch 73.1%, fungsi 92.6%).
+      - name: Unit test + gerbang cakupan (Vitest)
+        run: pnpm test:coverage
+
+      - name: Build
+        run: pnpm build
+
+      - name: Ringkasan cakupan admin
+        if: always()
+        run: |
+          summary=coverage/coverage-summary.json
+          if [ -f "$summary" ]; then
+            node -e "const fs=require('fs');const t=JSON.parse(fs.readFileSync(process.argv[1],'utf8')).total;const s=['### Cakupan admin (Vitest)','', '- Statements: '+t.statements.pct+'%','- Branches: '+t.branches.pct+'%','- Functions: '+t.functions.pct+'%','- Lines: '+t.lines.pct+'%','','Ambang minimum: 65% stmt/branch/line, 85% fungsi.'].join('\n');process.stdout.write(s+'\n')" "$summary" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Unggah artefak cakupan admin
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-coverage
+          path: admin-taxitalaud/coverage/
+          if-no-files-found: ignore
+
+  # -------------------------------------------------------------------------
+  # E2E smoke (Playwright): smoke akses panel admin tanpa backend.
+  # -------------------------------------------------------------------------
+  e2e-smoke:
+    name: E2E smoke (Playwright)
+    runs-on: ubuntu-latest
+    needs: admin-nuxt
+    defaults:
+      run:
+        working-directory: admin-taxitalaud
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pasang pnpm
+        run: npm install -g pnpm@10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: admin-taxitalaud/pnpm-lock.yaml
+
+      - name: Install dependency
+        run: pnpm install --frozen-lockfile
+
+      - name: Pasang browser Playwright
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Jalankan smoke test
+        run: pnpm test:e2e tests/e2e/access.spec.ts
+
+  # -------------------------------------------------------------------------
+  # E2E admin (Playwright): login admin -> verifikasi driver -> ubah tarif ->
+  # akses /docs. Menyalakan Postgres (PostGIS) + Redis, menjalankan migrasi +
+  # seed, lalu API Go, dan diakhiri Playwright (server admin di-start otomatis
+  # oleh playwright.config.ts).
+  # -------------------------------------------------------------------------
+  e2e-admin:
+    name: E2E admin (Playwright + API)
+    runs-on: ubuntu-latest
+    needs: admin-nuxt
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: talaud
+          POSTGRES_PASSWORD: talaud
+          POSTGRES_DB: talaud
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U talaud -d talaud"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - '6379:6379'
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      # Konfigurasi API Go untuk E2E (nilai non-rahasia, khusus CI).
+      DB_DSN: postgres://talaud:talaud@localhost:5432/talaud?sslmode=disable
+      REDIS_ADDR: localhost:6379
+      JWT_SECRET: ci-only-e2e-jwt-6b1f4a9c2e7d4850
+      APP_ENV: development
+      DOCS_ENABLED: 'true'
+      # Kredensial admin bersumber dari env CI (GitHub Secrets) bila tersedia;
+      # jika tidak, jatuh ke akun seed pengembangan yang bersifat publik
+      # (lihat infra/seed/dev_seed.sql) — bukan kredensial rahasia.
+      E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL || 'admin@taxitalaud.test' }}
+      E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD || 'Admin#2026' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: api-go/go.mod
+          cache-dependency-path: api-go/go.sum
+
+      - name: Pasang pnpm
+        run: npm install -g pnpm@10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: admin-taxitalaud/pnpm-lock.yaml
+
+      - name: Install dependency admin
+        working-directory: admin-taxitalaud
+        run: pnpm install --frozen-lockfile
+
+      - name: Pasang browser Playwright
+        working-directory: admin-taxitalaud
+        run: pnpm exec playwright install --with-deps chromium
+
+      # API mengeksekusi migrasi saat startup; setelah /healthz siap barulah
+      # seed dimuat, lalu Playwright dijalankan. Semua dalam satu langkah agar
+      # proses API di background tetap hidup selama pengujian.
+      - name: Jalankan API, seed, lalu E2E admin
+        run: |
+          (cd api-go && go build -o /tmp/api-server ./cmd/server)
+          /tmp/api-server &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8080/healthz >/dev/null && break
+            sleep 2
+          done
+          curl -sf http://localhost:8080/healthz >/dev/null || { echo "::error::API Go tidak siap"; exit 1; }
+
+          echo "Memuat seed data uji..."
+          psql "$DB_DSN" -v ON_ERROR_STOP=1 -f infra/seed/dev_seed.sql
+
+          cd admin-taxitalaud
+          pnpm exec playwright test tests/e2e/admin-flow.spec.ts
+
+      - name: Unggah laporan Playwright
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            admin-taxitalaud/playwright-report/
+            admin-taxitalaud/test-results/
+          if-no-files-found: ignore
+
+  # -------------------------------------------------------------------------
+  # Android instrumented (Compose UI Test) di emulator.
+  # Hanya dijalankan pada workflow_dispatch & schedule karena emulator berat
+  # (~5-10 menit) dan paling rawan flaky; unit test Android sudah jalan di job
+  # `android-app` pada setiap PR sehingga PR tetap cepat.
+  # -------------------------------------------------------------------------
+  android-instrumented:
+    name: Android instrumented (Compose UI Test)
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Aktifkan KVM untuk emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Cache AVD
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/avd
+          key: avd-${{ runner.os }}-api34-x86_64
+
+      - name: Jalankan Compose UI Test di emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          working-directory: client
+          script: ./gradlew :app:connectedDebugAndroidTest --console=plain
+
+  # -------------------------------------------------------------------------
+  # Android E2E (Maestro) di emulator dengan stack API + seed.
+  # Paling rawan flaky (butuh emulator, backend, dan koneksi 10.0.2.2), karena
+  # itu hanya dijalankan pada dispatch/schedule dan diberi continue-on-error.
+  # -------------------------------------------------------------------------
+  android-maestro:
+    name: Android E2E (Maestro)
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: talaud
+          POSTGRES_PASSWORD: talaud
+          POSTGRES_DB: talaud
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U talaud -d talaud"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - '6379:6379'
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DB_DSN: postgres://talaud:talaud@localhost:5432/talaud?sslmode=disable
+      REDIS_ADDR: localhost:6379
+      JWT_SECRET: ci-only-e2e-jwt-6b1f4a9c2e7d4850
+      APP_ENV: development
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: api-go/go.mod
+          cache-dependency-path: api-go/go.sum
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Aktifkan KVM untuk emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Pasang Maestro CLI
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Cache AVD
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/avd
+          key: avd-${{ runner.os }}-api34-x86_64
+
+      - name: Jalankan flow Maestro di emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          working-directory: client
+          script: |
+            export PATH="$HOME/.maestro/bin:$PATH"
+            # Nyalakan API Go (migrasi otomatis) lalu muat seed data uji.
+            (cd ../api-go && go build -o /tmp/api-server ./cmd/server)
+            /tmp/api-server &
+            for i in $(seq 1 30); do
+              curl -sf http://localhost:8080/healthz >/dev/null && break
+              sleep 2
+            done
+            psql "$DB_DSN" -v ON_ERROR_STOP=1 -f ../infra/seed/dev_seed.sql
+            # Pasang APK debug lalu jalankan seluruh flow Maestro.
+            ./gradlew :app:installDebug --console=plain
+            maestro test maestro/

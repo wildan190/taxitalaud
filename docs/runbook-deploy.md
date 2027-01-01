@@ -1,0 +1,300 @@
+# Runbook Deploy — Taxi Talaud
+
+Panduan operasional untuk men-deploy dan merawat stack produksi Taxi Talaud
+(API Go + Admin Nuxt + PostgreSQL/PostGIS + Redis + Caddy).
+
+---
+
+## 1. Arsitektur Produksi
+
+Stack dijalankan dengan `infra/compose/docker-compose.prod.yml`:
+
+| Service | Image / Build | Port internal | Peran |
+| --- | --- | --- | --- |
+| `db` | `postgis/postgis:16-3.4` | 5432 | Basis data + geometri geofence |
+| `redis` | `redis:7-alpine` | 6379 | Redis Geo (driver), lock dispatch, rate limit |
+| `api` | `api-go/Dockerfile` (`target: prod`) | 8080 | API Go + WebSocket + Scalar `/docs` |
+| `admin` | `admin-taxitalaud/Dockerfile` (`target: prod`) | 3000 | Panel admin Nuxt (Nitro) |
+| `caddy` | `caddy:2-alpine` | 80, 443 | TLS otomatis + reverse proxy |
+
+Hanya `caddy` yang mempublikasikan port ke host. `db`, `redis`, `api`, dan
+`admin` hanya dapat diakses dari jaringan internal `talaud`.
+
+Routing Caddy:
+- `${DOMAIN}` → `api:8080`
+- `${ADMIN_DOMAIN}` → `admin:3000`
+
+---
+
+## 2. Prasyarat
+
+- Docker Engine + Docker Compose v2 (`docker compose version`).
+- Dua nama domain yang menunjuk ke IP server: satu untuk API, satu untuk admin.
+- Port 80 dan 443 terbuka (untuk penerbitan sertifikat Let's Encrypt).
+
+---
+
+## 3. Konfigurasi `.env`
+
+Salin contoh lalu sesuaikan:
+
+```bash
+cp .env.example .env
+```
+
+Variabel **wajib** diisi untuk produksi:
+
+```env
+APP_ENV=production
+LOG_LEVEL=info
+
+# Rahasia — buat dengan `openssl rand -hex 32`
+JWT_SECRET=<nilai-acak-panjang>
+
+# Kredensial Postgres container (dipakai service `db` dan dirangkai ke DB_DSN)
+POSTGRES_USER=talaud
+POSTGRES_PASSWORD=<kata-sandi-kuat>
+POSTGRES_DB=talaud
+DB_DSN=postgres://talaud:<kata-sandi-kuat>@db:5432/talaud?sslmode=disable
+REDIS_ADDR=redis:6379
+
+# Domain & TLS
+DOMAIN=api.taxi-talaud.example.com
+ADMIN_DOMAIN=admin.taxi-talaud.example.com
+ACME_EMAIL=ops@taxi-talaud.example.com
+
+# Wajib memuat origin admin agar CORS mengizinkan panel memanggil API
+CORS_ALLOWED_ORIGINS=https://admin.taxi-talaud.example.com
+
+# Dokumentasi API (opsional: lindungi dengan basic auth di produksi)
+DOCS_ENABLED=true
+DOCS_BASIC_USER=<user>
+DOCS_BASIC_PASS=<pass>
+
+# Bootstrap akun ADMIN pertama (opsional, idempoten) — lihat bagian 3.1
+ADMIN_EMAIL=admin@taxi-talaud.example.com
+ADMIN_PASSWORD=<kata-sandi-kuat-min-8-karakter>
+ADMIN_PHONE=+6281100000000
+ADMIN_NAME=Administrator
+```
+
+> API memvalidasi env saat startup (fail-fast). Jika `JWT_SECRET`, `DB_DSN`,
+> atau `REDIS_ADDR` kosong, container `api` akan berhenti dengan log jelas.
+
+### 3.1 Bootstrap akun ADMIN pertama
+
+Pada deploy baru tabel `users` masih kosong sehingga panel admin belum dapat
+login. Isi `ADMIN_EMAIL` dan `ADMIN_PASSWORD` di `.env` (min. 8 karakter); saat
+container `api` start, server membuat akun ADMIN tersebut **hanya bila email
+belum terdaftar** — bersifat idempoten, jadi aman untuk restart berulang.
+
+```bash
+# .env
+ADMIN_EMAIL=admin@taxi-talaud.example.com
+ADMIN_PASSWORD=<kata-sandi-kuat>
+```
+
+Verifikasi dari log `api` (baris muncul sekali saat pembuatan):
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml logs api | grep -i admin
+# level=INFO msg="akun admin awal dibuat" email=admin@...
+# atau, bila sudah ada: msg="bootstrap admin dilewati: akun sudah ada"
+```
+
+> **Setelah** akun dibuat dan Anda mengganti kata sandinya melalui panel,
+> **kosongkan** `ADMIN_EMAIL`/`ADMIN_PASSWORD` di `.env` lalu restart `api` agar
+> kredensial tidak lagi tersimpan sebagai variabel lingkungan.
+
+---
+
+## 4. Deploy Pertama
+
+```bash
+# 1. Build & jalankan seluruh stack
+make prod-up           # = docker compose --env-file .env -f infra/compose/docker-compose.prod.yml up -d --build
+
+# 2. Pantau log hingga semua service sehat
+make prod-logs
+
+# 3. Cek status container
+make prod-ps
+```
+
+Migrasi basis data dijalankan **otomatis** oleh container `api` saat startup
+(`postgres.Migrate`) dan bersifat idempoten — berkas `*.up.sql` yang sudah
+diterapkan tidak dijalankan ulang.
+
+---
+
+## 5. Verifikasi Pasca-Deploy
+
+```bash
+curl -fsS https://api.taxi-talaud.example.com/healthz
+curl -fsS https://api.taxi-talaud.example.com/readyz   # status: ready + checks postgres/redis
+curl -fsSI https://admin.taxi-talaud.example.com/       # HTTP/2 200
+```
+
+`/readyz` mengembalikan `degraded` bila salah satu dari `postgres` atau `redis`
+tidak `ok`. Periksa `make prod-logs` untuk detail.
+
+Dokumentasi API (Scalar): `https://api.taxi-talaud.example.com/docs`.
+
+---
+
+## 6. Rilis Baru (Update)
+
+### 6.1 Memakai image hasil CD (disarankan)
+
+GitHub Actions membangun image `api` dan `admin` lalu mempublikasikannya ke GHCR
+setiap kali tag versi didorong (`git tag v1.0.0 && git push --tags`). Image yang
+sudah teruji di CI itu bisa dipakai apa adanya di server — server tidak perlu
+membangun apa pun:
+
+```bash
+# 1. Setel tag image pada .env
+API_IMAGE=ghcr.io/<owner>/<repo>/api:v1.0.0
+ADMIN_IMAGE=ghcr.io/<owner>/<repo>/admin:v1.0.0
+
+# 2. Tarik image lalu jalankan (compose hanya menukar service yang berubah)
+make prod-pull         # = docker compose ... pull && docker compose ... up -d --no-build
+```
+
+> Jika paket GHCR bersifat privat, login lebih dulu:
+> `echo "$GHCR_TOKEN" | docker login ghcr.io -u <user> --password-stdin`
+> (token cukup ber-scope `read:packages`).
+
+### 6.2 Membangun di server
+
+Bila ingin membangun sendiri di server (mis. tanpa akses registry), kosongkan
+`API_IMAGE` dan `ADMIN_IMAGE` pada `.env`:
+
+```bash
+git pull --ff-only
+make prod-up           # rebuild image lalu restart service yang berubah
+```
+
+Compose hanya membuat ulang container yang image-nya berubah. Migrasi baru
+diterapkan otomatis saat `api` restart.
+
+---
+
+## 7. Rollback
+
+Dengan image GHCR, rollback cukup menunjuk kembali ke tag stabil — tanpa build:
+
+```bash
+API_IMAGE=ghcr.io/<owner>/<repo>/api:v1.0.0
+ADMIN_IMAGE=ghcr.io/<owner>/<repo>/admin:v1.0.0
+make prod-pull
+```
+
+Bila membangun di server:
+
+```bash
+# Kembali ke commit stabil sebelumnya, lalu bangun ulang.
+git checkout <tag-atau-commit-stabil>
+make prod-up
+```
+
+Catatan: rollback kode **tidak** otomatis mengembalikan skema basis data.
+Bila rilis memuat migrasi yang tidak kompatibel mundur, pulihkan dari backup
+(bagian 8).
+
+---
+
+## 8. Backup & Restore
+
+Backup logis harian (contoh, jalankan lewat cron):
+
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
+  exec -T db pg_dump -U "${POSTGRES_USER:-talaud}" "${POSTGRES_DB:-talaud}" \
+  | gzip > backup-$(date +%F).sql.gz
+```
+
+Restore:
+
+```bash
+gunzip -c backup-2026-01-01.sql.gz | \
+  docker compose --env-file .env -f infra/compose/docker-compose.prod.yml \
+  exec -T db psql -U "${POSTGRES_USER:-talaud}" -d "${POSTGRES_DB:-talaud}"
+```
+
+Volume persisten: `pgdata`, `redisdata`, `caddydata` (sertifikat TLS).
+
+---
+
+## 9. Log & Monitoring
+
+- Semua service memakai driver `json-file` dengan batas `max-size=10m`,
+  `max-file=5` agar disk tidak penuh.
+- Ikuti log: `make prod-logs` (atau `docker compose ... logs -f <service>`).
+- API menulis log JSON terstruktur; gunakan `jq` untuk memfilter level:
+
+  ```bash
+  docker compose --env-file .env -f infra/compose/docker-compose.prod.yml logs -f api | jq 'select(.level=="ERROR")'
+  ```
+
+- Healthcheck container: `api` (`wget /healthz`), `admin` (`wget /`),
+  `db` (`pg_isready`), `redis` (`redis-cli ping`).
+
+---
+
+## 10. Troubleshooting
+
+| Gejala | Kemungkinan penyebab | Tindakan |
+| --- | --- | --- |
+| `api` restart berulang | env wajib kosong / DB belum siap | Cek `make prod-logs`; pastikan `JWT_SECRET`, `DB_DSN`, `REDIS_ADDR` terisi |
+| `/readyz` → `degraded` | Postgres atau Redis tidak terjangkau | `make prod-ps`; cek healthcheck `db`/`redis` |
+| Panel admin gagal memanggil API | CORS belum memuat origin admin | Tambahkan `https://${ADMIN_DOMAIN}` ke `CORS_ALLOWED_ORIGINS`, restart `api` |
+| Panel admin tidak bisa login pada deploy baru | Belum ada akun (tabel `users` kosong) | Isi `ADMIN_EMAIL` & `ADMIN_PASSWORD` di `.env`, lalu `make prod-up` — akun dibuat otomatis (bagian 3.1) |
+| Sertifikat TLS tidak terbit | DNS belum mengarah / port 443 tertutup | Verifikasi DNS `DOMAIN` & `ADMIN_DOMAIN`; cek log `caddy` |
+| Pemesanan ditolak 422 | Koordinat di luar geofence Talaud | Periksa batas via menu **Geofence** di admin |
+
+---
+
+## 11. Integrasi Berkelanjutan (CI)
+
+`.github/workflows/ci.yml` berjalan pada setiap push ke `main` dan pull request
+(job berat emulator hanya pada `workflow_dispatch`/`schedule`):
+
+| Job | Isi |
+| --- | --- |
+| `api-go` | `go vet`, `go test` + gerbang cakupan (min. 4%), `go build` |
+| `android-app` | `testDebugUnitTest`, `assembleDebug` + unggah artefak APK |
+| `admin-nuxt` | `pnpm lint`, `typecheck`, `test:coverage` (gerbang Vitest), `build` |
+| `e2e-smoke` | Playwright smoke akses panel admin (tanpa backend) |
+| `e2e-admin` | Playwright penuh: Postgres/PostGIS + Redis, migrasi, seed, API Go |
+| `android-instrumented` | Compose UI Test di emulator (dispatch/schedule) |
+| `android-maestro` | E2E Maestro di emulator (dispatch/schedule, `continue-on-error`) |
+
+Jalankan pemeriksaan yang sama secara lokal:
+
+```bash
+make lint-api test-api          # API Go
+make lint-admin test-admin      # Admin Nuxt
+cd admin-taxitalaud && pnpm test:e2e tests/e2e/access.spec.ts
+```
+
+---
+
+## 12. Pengiriman Berkelanjutan (CD)
+
+`.github/workflows/cd.yml` **membangun image di GitHub Actions** lalu
+mempublikasikannya ke GitHub Container Registry (GHCR).
+
+- **Pemicu:** hanya saat tag versi didorong.
+
+  ```bash
+  git tag v1.0.0
+  git push --tags
+  ```
+
+- **Hasil:** `ghcr.io/<owner>/<repo>/api` dan `ghcr.io/<owner>/<repo>/admin`
+  dengan tag `1.0.0`, `1.0`, dan `latest` (`<owner>/<repo>` = nama repositori,
+  ikut huruf kecil).
+- **Deploy:** tidak otomatis — server menarik image tersebut secara manual
+  (bagian 6.1) agar rilis tetap terkendali.
+- Otentikasi memakai `GITHUB_TOKEN` bawaan Actions; tidak ada secret tambahan
+  yang perlu disiapkan untuk mem-push.

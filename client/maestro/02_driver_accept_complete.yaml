@@ -1,0 +1,45 @@
+# client/maestro/02_driver_accept_complete.yaml
+# Skenario E2E: driver masuk, mengaktifkan mode online, menerima tawaran order,
+# lalu menuntaskan perjalanan melalui transisi status (spec §7.2).
+#
+# Prasyarat:
+#   - Jalankan `01_passenger_book_talaud.yaml` lebih dulu agar ada order
+#     berstatus REQUESTED yang muncul sebagai tawaran untuk driver.
+appId: com.jetamp.taxitalaud
+name: "02 Driver menerima & menyelesaikan trip"
+---
+- launchApp:
+    clearState: true
+
+# Masuk dengan akun driver contoh (active_role = DRIVER -> langsung layar driver).
+- tapOn: "Email atau nomor telepon"
+- inputText: "driver1@taxitalaud.test"
+- tapOn: "Kata sandi"
+- inputText: "Driver#2026"
+- tapOn: "Masuk"
+
+- assertVisible: "Mode Driver"
+- assertVisible: "Terverifikasi"
+
+# Aktifkan mode online agar dapat menerima order.
+- tapOn:
+    id: "switch_online"
+- assertVisible: "Online"
+
+# Perbarui lokasi driver (Redis GEO).
+- tapOn:
+    id: "btn_send_location"
+
+# Terima tawaran order yang menunggu.
+- tapOn: "Terima"
+- assertVisible:
+    id: "card_driver_trip"
+
+# Jalankan transisi status: DRIVER_ASSIGNED -> DRIVER_ARRIVING -> IN_PROGRESS -> COMPLETED.
+- tapOn:
+    id: "btn_advance"
+- tapOn:
+    id: "btn_advance"
+- tapOn:
+    id: "btn_advance"
+- assertVisible: "Selesai"

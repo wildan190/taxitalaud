@@ -1,0 +1,57 @@
+# client/maestro/03_outside_geofence_blocked.yaml
+# Skenario E2E: titik di luar wilayah Kabupaten Kepulauan Talaud harus ditolak
+# backend dengan kode OUTSIDE_TALAUD_GEOFENCE (HTTP 422) (spec §7.2).
+#
+# Koordinat uji berada di sekitar Manado (lat 1.4748, lng 124.8421), jauh di
+# luar bbox Talaud (lat 3.63–5.60, lng 126.55–127.17).
+appId: com.jetamp.taxitalaud
+name: "03 Pesanan di luar Talaud ditolak"
+---
+- launchApp:
+    clearState: true
+
+# Masuk sebagai penumpang.
+- tapOn: "Email atau nomor telepon"
+- inputText: "passenger@taxitalaud.test"
+- tapOn: "Kata sandi"
+- inputText: "Passenger#2026"
+- tapOn: "Masuk"
+- assertVisible:
+    id: "card_booking"
+
+# Titik jemput di luar Talaud via input koordinat manual.
+- tapOn:
+    id: "btn_select_pickup"
+- tapOn:
+    id: "btn_manual_coord"
+- tapOn:
+    id: "field_lat"
+- inputText: "1.4748"
+- tapOn:
+    id: "field_lng"
+- inputText: "124.8421"
+- tapOn:
+    id: "btn_manual_confirm"
+
+# Tujuan juga di luar Talaud.
+- tapOn:
+    id: "btn_select_dropoff"
+- tapOn:
+    id: "btn_manual_coord"
+- tapOn:
+    id: "field_lat"
+- inputText: "1.4900"
+- tapOn:
+    id: "field_lng"
+- inputText: "124.8500"
+- tapOn:
+    id: "btn_manual_confirm"
+
+# Pesan: backend menolak karena di luar geofence Talaud.
+- tapOn:
+    id: "btn_book"
+- assertVisible: "di luar wilayah Kabupaten Kepulauan Talaud"
+
+# Tidak ada perjalanan aktif yang dibuat.
+- assertNotVisible:
+    id: "card_active_trip"

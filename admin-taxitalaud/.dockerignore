@@ -1,0 +1,26 @@
+# Artefak build & dependensi (dibangun ulang di dalam image).
+node_modules
+.nuxt
+.output
+.nitro
+.cache
+.data
+dist
+
+# Berkas pengembangan & lokal.
+.git
+.gitignore
+.idea
+.vscode
+.DS_Store
+*.log
+
+# Environment lokal (jangan pernah disalin ke image).
+.env
+.env.*
+
+# Berkas test & dokumentasi dev.
+tests
+coverage
+playwright-report
+test-results

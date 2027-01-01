@@ -1,0 +1,1847 @@
+openapi: 3.1.0
+info:
+  title: Taxi Talaud API
+  version: 1.0.0
+  description: |
+    API Taxi Talaud — layanan taksi/ojek-taksi **khusus Kabupaten Kepulauan Talaud, Sulawesi Utara**.
+
+    ## Geofence
+    Setiap endpoint yang menerima koordinat (`POST /trips`, `POST /driver/location`,
+    `PUT /admin/geofence`) memvalidasi titik terhadap geofence Talaud.
+    Koordinat di luar wilayah menghasilkan `422` dengan kode `OUTSIDE_TALAUD_GEOFENCE`.
+
+    ## Idempotensi
+    Endpoint tulis dapat menerima header `Idempotency-Key`. Request dengan kunci yang sama
+    akan memutar ulang response pertama alih-alih mengeksekusi ulang
+    (penting untuk koneksi antar-pulau yang putus-nyambung).
+
+    ## Realtime
+    `GET /api/v1/ws` menerima WebSocket. Setelah terhubung, klien dapat mengirim
+    `{"action":"subscribe","trip_id":"..."}` untuk menerima pembaruan trip.
+
+    ## Format kesalahan
+    Seluruh kesalahan memakai bentuk yang sama: `code`, `message`, `details`, `request_id`.
+servers:
+  - url: http://localhost:8080
+    description: Development
+  - url: https://api.taxitalaud.example
+    description: Produksi (contoh)
+
+tags:
+  - name: Health
+  - name: Auth
+  - name: Geofence
+  - name: POI
+  - name: Trips
+  - name: Pembayaran
+  - name: Driver
+  - name: Admin
+  - name: Realtime
+
+security:
+  - bearerAuth: []
+
+paths:
+  /healthz:
+    get:
+      tags: [Health]
+      summary: Liveness probe
+      security: []
+      responses:
+        '200':
+          description: Server hidup
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /readyz:
+    get:
+      tags: [Health]
+      summary: Readiness probe (memeriksa PostgreSQL dan Redis)
+      security: []
+      responses:
+        '200':
+          description: Seluruh dependensi siap
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadyResponse'
+        '503':
+          description: Ada dependensi yang belum siap
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadyResponse'
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login dengan email/telepon + kata sandi
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/auth/otp/request:
+    post:
+      tags: [Auth]
+      summary: Meminta kode OTP untuk login via telepon
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone:
+                  type: string
+                  example: '+6281200000001'
+      responses:
+        '200':
+          description: OTP dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  expires_at: { type: string, format: date-time }
+                  dev_code:
+                    type: string
+                    description: Hanya diisi ketika APP_ENV bukan production.
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/auth/otp/verify:
+    post:
+      tags: [Auth]
+      summary: Menukar kode OTP dengan token akses
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, code]
+              properties:
+                phone: { type: string }
+                code: { type: string, example: '123456' }
+      responses:
+        '200':
+          description: Verifikasi berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Menukar refresh token dengan token akses baru
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token: { type: string }
+      responses:
+        '200':
+          description: Token diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/auth/switch-role:
+    post:
+      tags: [Auth]
+      summary: Berpindah peran aktif (PASSENGER <-> DRIVER)
+      description: Driver harus berstatus `APPROVED` sebelum dapat berpindah ke peran DRIVER.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role:
+                  $ref: '#/components/schemas/Role'
+      responses:
+        '200':
+          description: Peran aktif berubah
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '403':
+          description: Peran tidak dimiliki akun atau driver belum diverifikasi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Mencabut refresh token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh_token: { type: string }
+      responses:
+        '204':
+          description: Sesi dicabut
+
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      summary: Profil akun yang sedang login
+      responses:
+        '200':
+          description: Profil akun
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+
+  /api/v1/geofence/talaud:
+    get:
+      tags: [Geofence]
+      summary: Batas wilayah Kabupaten Kepulauan Talaud
+      description: Dipakai klien untuk menggambar batas wilayah dan memvalidasi input lebih awal.
+      security: []
+      responses:
+        '200':
+          description: Geofence aktif
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Geofence'
+
+  /api/v1/pois:
+    get:
+      tags: [POI]
+      summary: Daftar titik penting (bandara, pelabuhan, rumah sakit, pasar)
+      parameters:
+        - name: island
+          in: query
+          schema: { type: string }
+        - name: category
+          in: query
+          schema: { $ref: '#/components/schemas/POICategory' }
+        - name: q
+          in: query
+          description: Pencarian nama/alamat
+          schema: { type: string }
+        - name: near
+          in: query
+          description: Titik tengah untuk pencarian sekitar, format `lat,lng`
+          schema: { type: string, example: '4.0083,126.6833' }
+        - name: radius_km
+          in: query
+          schema: { type: number, default: 5 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50, maximum: 200 }
+      responses:
+        '200':
+          description: Daftar POI
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/POI' }
+                  islands:
+                    type: array
+                    items: { type: string }
+
+  /api/v1/announcements:
+    get:
+      tags: [POI]
+      summary: Pengumuman operasional untuk peran aktif
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+      responses:
+        '200':
+          description: Daftar pengumuman
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Announcement' }
+
+  /api/v1/trips/estimate:
+    post:
+      tags: [Trips]
+      summary: Estimasi jarak dan tarif sebelum memesan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EstimateRequest'
+      responses:
+        '200':
+          description: Estimasi tarif
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstimateResponse'
+        '422':
+          $ref: '#/components/responses/OutsideGeofence'
+
+  /api/v1/trips:
+    post:
+      tags: [Trips]
+      summary: Membuat pesanan perjalanan
+      description: |
+        Membuat trip berstatus `REQUESTED`, lalu dispatch menawarkan order ke driver
+        terdekat (Redis GEO) dengan batas waktu. Gunakan `Idempotency-Key` agar
+        tekan ganda tidak membuat dua trip.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTripRequest'
+      responses:
+        '201':
+          description: Trip dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripResponse'
+        '409':
+          description: Masih ada trip aktif, atau kunci idempotensi bentrok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/OutsideGeofence'
+
+  /api/v1/trips/history:
+    get:
+      tags: [Trips]
+      summary: Riwayat perjalanan milik pemanggil
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+      responses:
+        '200':
+          description: Daftar riwayat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripPage'
+
+  /api/v1/trips/{tripId}:
+    get:
+      tags: [Trips]
+      summary: Detail trip
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+      responses:
+        '200':
+          description: Detail trip
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/trips/{tripId}/route:
+    get:
+      tags: [Trips]
+      summary: Rute perjalanan (jarak, durasi, geometri)
+      description: |
+        Menghitung ulang rute sebuah perjalanan. Hak akses sama seperti detail
+        trip: penumpang pemilik, driver yang ditugaskan, atau admin. Bila
+        perutean tidak tersedia atau gagal, `geometry` dikosongkan dan
+        jarak/durasi memakai perkiraan garis lurus (haversine × road factor).
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+      responses:
+        '200':
+          description: Rute perjalanan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripRouteResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/trips/{tripId}/cancel:
+    post:
+      tags: [Trips]
+      summary: Membatalkan trip
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, example: 'Penumpang berubah pikiran' }
+      responses:
+        '200':
+          description: Trip dibatalkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripResponse'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /api/v1/trips/{tripId}/status:
+    post:
+      tags: [Trips]
+      summary: Memperbarui status trip (driver)
+      description: |
+        Perpindahan status yang sah:
+        `REQUESTED -> DRIVER_ASSIGNED -> DRIVER_ARRIVING -> IN_PROGRESS -> COMPLETED`,
+        dan setiap status non-terminal boleh ke `CANCELLED`.
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/TripStatus' }
+                lat:
+                  type: number
+                  description: Posisi driver saat transisi (opsional)
+                lng: { type: number }
+      responses:
+        '200':
+          description: Status diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripResponse'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /api/v1/trips/{tripId}/rating:
+    post:
+      tags: [Trips]
+      summary: Menilai driver (penumpang)
+      description: |
+        Hanya penumpang pemilik trip, hanya untuk trip berstatus `COMPLETED`,
+        dan hanya sekali per trip. Rata-rata rating driver dihitung ulang
+        seketika setelah penilaian tersimpan.
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [score]
+              properties:
+                score:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                  description: Nilai 1 (buruk) sampai 5 (sangat baik)
+                comment:
+                  type: string
+                  maxLength: 500
+                  description: Komentar opsional
+      responses:
+        '201':
+          description: Penilaian tersimpan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RatingResponse'
+        '400':
+          description: Nilai penilaian di luar 1-5
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Trip belum selesai atau sudah pernah dinilai
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/v1/trips/{tripId}/payment/intent:
+    post:
+      tags: [Pembayaran]
+      summary: Membuat niat pembayaran Midtrans Snap (penumpang)
+      description: |
+        Hanya penumpang pemilik trip, hanya untuk trip dengan metode pembayaran
+        `MIDTRANS`, dan selama pembayaran belum lunas. Server memanggil Midtrans
+        Snap lalu mengembalikan token dan URL pembayaran; `order_id` dan token
+        disimpan pada trip. Kredensial Midtrans diambil dari konfigurasi admin
+        pada database bila terisi, jika tidak dari environment.
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Niat pembayaran berhasil dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentIntentResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Metode trip bukan MIDTRANS, pembayaran sudah lunas, atau kredensial Midtrans belum dikonfigurasi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '502':
+          description: Midtrans menolak atau tidak merespons permintaan transaksi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/v1/webhooks/midtrans:
+    post:
+      tags: [Pembayaran]
+      summary: Webhook notifikasi pembayaran Midtrans
+      description: |
+        Dipanggil oleh server Midtrans, bukan klien. **Tanpa** autentikasi JWT;
+        keaslian permintaan diverifikasi melalui `signature_key` =
+        `sha512(order_id + status_code + gross_amount + server_key)`. Notifikasi
+        bersifat idempoten: status akhir `PAID`/`FAILED` tidak berubah oleh
+        notifikasi lanjutan.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MidtransNotification'
+      responses:
+        '200':
+          description: Notifikasi diterima dan diterapkan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: signature_key tidak valid atau kredensial Midtrans belum dikonfigurasi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/driver/me:
+    get:
+      tags: [Driver]
+      summary: Profil driver milik akun yang login
+      responses:
+        '200':
+          description: Profil driver
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Driver'
+
+  /api/v1/driver/status:
+    post:
+      tags: [Driver]
+      summary: Toggle online/offline
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [ONLINE, OFFLINE]
+                lat: { type: number }
+                lng: { type: number }
+      responses:
+        '200':
+          description: Status driver diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Driver'
+        '403':
+          description: Driver belum diverifikasi admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/driver/location:
+    post:
+      tags: [Driver]
+      summary: Mengirim posisi driver (heartbeat)
+      description: Posisi disimpan ke Redis GEO dan divalidasi terhadap geofence Talaud.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lat, lng]
+              properties:
+                lat: { type: number, example: 4.0083 }
+                lng: { type: number, example: 126.6833 }
+                heading: { type: number, description: Arah dalam derajat }
+                speed_kmh: { type: number }
+      responses:
+        '200':
+          description: Posisi tersimpan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted: { type: boolean }
+                  heartbeat_ttl_seconds: { type: integer }
+                  updated_at: { type: string, format: date-time }
+        '422':
+          $ref: '#/components/responses/OutsideGeofence'
+
+  /api/v1/driver/offers:
+    get:
+      tags: [Driver]
+      summary: Daftar tawaran order aktif (fallback polling saat sinyal buruk)
+      responses:
+        '200':
+          description: Daftar tawaran
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Offer' }
+
+  /api/v1/driver/offers/{tripId}/accept:
+    post:
+      tags: [Driver]
+      summary: Menerima tawaran order
+      description: |
+        Pengambilan order bersifat atomik (kunci Redis `SET NX EX`), sehingga
+        hanya satu driver yang berhasil meski tawaran diterima bersamaan.
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+      responses:
+        '200':
+          description: Order diterima
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripResponse'
+        '409':
+          description: Order sudah diambil driver lain atau tawaran kedaluwarsa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/driver/offers/{tripId}/reject:
+    post:
+      tags: [Driver]
+      summary: Menolak tawaran order
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+      responses:
+        '204':
+          description: Tawaran ditolak dan tidak akan ditawarkan lagi ke driver ini
+
+  /api/v1/driver/earnings:
+    get:
+      tags: [Driver]
+      summary: Rekap pendapatan harian driver
+      parameters:
+        - name: date
+          in: query
+          description: Tanggal rekap (YYYY-MM-DD), default hari ini
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Rekap pendapatan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EarningsResponse'
+
+  /api/v1/admin/stats:
+    get:
+      tags: [Admin]
+      summary: KPI dashboard
+      responses:
+        '200':
+          description: Statistik hari ini
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripStats'
+
+  /api/v1/admin/drivers:
+    get:
+      tags: [Admin]
+      summary: Daftar driver untuk verifikasi
+      parameters:
+        - name: status
+          in: query
+          description: Filter status, dipisah koma
+          schema: { type: string, example: 'PENDING,APPROVED' }
+        - name: vehicle_type
+          in: query
+          schema: { $ref: '#/components/schemas/VehicleType' }
+        - name: q
+          in: query
+          description: Cari nama/telepon/plat
+          schema: { type: string }
+        - name: online_only
+          in: query
+          schema: { type: boolean }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+      responses:
+        '200':
+          description: Daftar driver
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverPage'
+
+  /api/v1/admin/drivers/{driverId}:
+    get:
+      tags: [Admin]
+      summary: Detail driver beserta dokumen verifikasi
+      parameters:
+        - $ref: '#/components/parameters/DriverId'
+      responses:
+        '200':
+          description: Detail driver
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverDetail'
+
+  /api/v1/admin/drivers/{driverId}/verify:
+    post:
+      tags: [Admin]
+      summary: Verifikasi driver (approve/reject/suspend)
+      parameters:
+        - $ref: '#/components/parameters/DriverId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [APPROVED, REJECTED, SUSPENDED, PENDING]
+                note: { type: string }
+      responses:
+        '200':
+          description: Status driver diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Driver'
+
+  /api/v1/admin/users:
+    post:
+      tags: [Admin]
+      summary: Membuat akun (penumpang atau driver)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: Akun dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUser'
+
+  /api/v1/admin/pricing:
+    get:
+      tags: [Admin]
+      summary: Konfigurasi tarif
+      responses:
+        '200':
+          description: Daftar tarif
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Pricing' }
+    put:
+      tags: [Admin]
+      summary: Memperbarui tarif satu jenis layanan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PricingInput'
+      responses:
+        '200':
+          description: Tarif diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pricing'
+
+  /api/v1/admin/payment:
+    get:
+      tags: [Admin]
+      summary: Konfigurasi pembayaran (tunai & Midtrans)
+      responses:
+        '200':
+          description: Konfigurasi pembayaran tersimpan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentSettings'
+    put:
+      tags: [Admin]
+      summary: Memperbarui konfigurasi pembayaran
+      description: |
+        Admin dapat mengaktifkan/menonaktifkan tunai dan Midtrans, serta mengisi
+        kredensial Midtrans. Minimal satu metode harus tetap aktif, dan kredensial
+        Midtrans wajib lengkap bila Midtrans diaktifkan.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentSettingsInput'
+      responses:
+        '200':
+          description: Konfigurasi pembayaran diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentSettings'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/admin/geofence:
+    get:
+      tags: [Admin]
+      summary: Konfigurasi geofence
+      responses:
+        '200':
+          description: Geofence tersimpan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Geofence'
+    put:
+      tags: [Admin]
+      summary: Memperbarui polygon geofence Talaud
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeofenceInput'
+      responses:
+        '200':
+          description: Geofence diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Geofence'
+
+  /api/v1/admin/monitoring/trips:
+    get:
+      tags: [Admin]
+      summary: Monitoring trip aktif beserta posisi driver
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: island
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50, maximum: 200 }
+      responses:
+        '200':
+          description: Trip aktif
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ActiveTripPoint' }
+
+  /api/v1/admin/trips:
+    get:
+      tags: [Admin]
+      summary: Daftar trip dengan filter lengkap
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: vehicle_type
+          in: query
+          schema: { $ref: '#/components/schemas/VehicleType' }
+        - name: driver_id
+          in: query
+          schema: { type: string }
+        - name: island
+          in: query
+          description: |
+            Saring trip berdasarkan pulau titik jemput (heuristik: titik jemput
+            berada dalam radius 15 km dari minimal satu POI pada pulau tersebut).
+          schema: { type: string, example: Karakelang }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50, maximum: 200 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+      responses:
+        '200':
+          description: Daftar trip
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripPage'
+
+  /api/v1/admin/audit:
+    get:
+      tags: [Admin]
+      summary: Riwayat audit
+      parameters:
+        - name: entity
+          in: query
+          schema: { type: string }
+        - name: entity_id
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50, maximum: 200 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+      responses:
+        '200':
+          description: Catatan audit
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditEntry' }
+                  total: { type: integer }
+
+  /api/v1/admin/announcements:
+    get:
+      tags: [Admin]
+      summary: Daftar pengumuman
+      responses:
+        '200':
+          description: Pengumuman
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Announcement' }
+    post:
+      tags: [Admin]
+      summary: Membuat pengumuman
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnouncementInput'
+      responses:
+        '201':
+          description: Pengumuman dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Announcement'
+
+  /api/v1/admin/pois:
+    get:
+      tags: [Admin]
+      summary: Daftar seluruh POI (termasuk nonaktif)
+      responses:
+        '200':
+          description: Daftar POI
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/POI' }
+    post:
+      tags: [Admin]
+      summary: Membuat POI baru
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/POIInput'
+      responses:
+        '201':
+          description: POI dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/POI'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/admin/pois/{poiId}:
+    put:
+      tags: [Admin]
+      summary: Mengubah POI
+      parameters:
+        - $ref: '#/components/parameters/PoiId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/POIInput'
+      responses:
+        '200':
+          description: POI diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/POI'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Admin]
+      summary: Menghapus POI
+      parameters:
+        - $ref: '#/components/parameters/PoiId'
+      responses:
+        '204':
+          description: POI dihapus
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/ws:
+    get:
+      tags: [Realtime]
+      summary: Kanal WebSocket realtime
+      description: |
+        Autentikasi melalui header `Authorization: Bearer <token>` atau query
+        `?access_token=<token>` (klien WebSocket pada sebagian perangkat tidak
+        dapat menyetel header).
+
+        Pesan dari server memiliki bentuk `{ "type": ..., "trip_id": ..., "data": ..., "at": ... }`
+        dengan `type` salah satu dari: `trip.updated`, `trip.offer`, `trip.offer_expired`,
+        `driver.location`, `driver.status`, `announcement.created`, `admin.alert`.
+      responses:
+        '101':
+          description: Protokol berganti ke WebSocket
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    TripId:
+      name: tripId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    DriverId:
+      name: driverId
+      in: path
+      required: true
+      description: ID akun driver (UUID)
+      schema: { type: string, format: uuid }
+    PoiId:
+      name: poiId
+      in: path
+      required: true
+      description: ID POI (UUID)
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Kunci unik permintaan untuk mencegah eksekusi ganda
+      schema: { type: string, maxLength: 200 }
+
+  responses:
+    Unauthorized:
+      description: Kredensial tidak sah atau kedaluwarsa
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationError:
+      description: Payload tidak lolos validasi
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Data tidak ditemukan
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Peran aktif tidak berhak atas aksi ini
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidTransition:
+      description: Perpindahan status trip tidak diizinkan
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    OutsideGeofence:
+      description: Koordinat berada di luar Kabupaten Kepulauan Talaud
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: Terlalu banyak permintaan
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: OUTSIDE_TALAUD_GEOFENCE
+        message: { type: string }
+        details:
+          type: object
+          additionalProperties: true
+        request_id: { type: string }
+
+    HealthResponse:
+      type: object
+      properties:
+        status: { type: string, example: ok }
+        app: { type: string, example: taxi-talaud-api }
+        version: { type: string }
+        env: { type: string }
+        time: { type: string, format: date-time }
+
+    ReadyResponse:
+      type: object
+      properties:
+        status: { type: string, enum: [ready, degraded] }
+        checks:
+          type: object
+          properties:
+            postgres: { type: string, enum: [ok, error] }
+            redis: { type: string, enum: [ok, error] }
+        websocket_connections: { type: integer }
+        time: { type: string, format: date-time }
+
+    Role:
+      type: string
+      enum: [PASSENGER, DRIVER, ADMIN]
+
+    UserStatus:
+      type: string
+      enum: [ACTIVE, SUSPENDED, BLOCKED]
+
+    DriverStatus:
+      type: string
+      enum: [PENDING, APPROVED, REJECTED, SUSPENDED]
+
+    VehicleType:
+      type: string
+      enum: [TAXI, OJEK]
+
+    PaymentMethod:
+      type: string
+      description: |
+        `CASH` dibayar tunai kepada driver. `MIDTRANS` dibayar daring melalui
+        Midtrans sesuai kredensial yang diisi admin.
+      enum: [CASH, MIDTRANS]
+
+    PaymentStatus:
+      type: string
+      description: |
+        Status pembayaran daring sebuah trip. `NONE` berarti belum ada transaksi
+        daring (mis. pembayaran tunai); `PENDING` menunggu penyelesaian;
+        `PAID` berhasil; `FAILED` gagal, dibatalkan, atau kedaluwarsa.
+      enum: [NONE, PENDING, PAID, FAILED]
+
+    MidtransMode:
+      type: string
+      enum: [SANDBOX, PRODUCTION]
+
+    TripStatus:
+      type: string
+      enum: [REQUESTED, DRIVER_ASSIGNED, DRIVER_ARRIVING, IN_PROGRESS, COMPLETED, CANCELLED]
+
+    POICategory:
+      type: string
+      enum: [AIRPORT, PORT, HOSPITAL, MARKET, GOVERNMENT, SCHOOL, HOTEL, TOURISM, TERMINAL]
+
+    GeoPoint:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat: { type: number, example: 4.0083 }
+        lng: { type: number, example: 126.6833 }
+
+    AuthUser:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        full_name: { type: string }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/Role' }
+        active_role: { $ref: '#/components/schemas/Role' }
+
+    TokenPair:
+      type: object
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        token_type: { type: string, example: Bearer }
+        expires_in: { type: integer, description: Masa berlaku access token dalam detik }
+        expires_at: { type: string, format: date-time }
+        refresh_expires_at: { type: string, format: date-time }
+
+    AuthSession:
+      type: object
+      properties:
+        user: { $ref: '#/components/schemas/AuthUser' }
+        tokens: { $ref: '#/components/schemas/TokenPair' }
+        driver_status:
+          allOf:
+            - $ref: '#/components/schemas/DriverStatus'
+          description: Diisi bila akun memiliki peran DRIVER.
+
+    LoginRequest:
+      type: object
+      required: [login, password]
+      properties:
+        login:
+          type: string
+          description: Email atau nomor telepon
+          example: 'passenger@taxitalaud.test'
+        password: { type: string, format: password }
+        role:
+          allOf:
+            - $ref: '#/components/schemas/Role'
+          description: Peran aktif yang diminta saat login (opsional).
+
+    MeResponse:
+      type: object
+      properties:
+        user: { $ref: '#/components/schemas/AuthUser' }
+        email: { type: string }
+        phone: { type: string }
+        status: { $ref: '#/components/schemas/UserStatus' }
+        driver:
+          allOf:
+            - $ref: '#/components/schemas/Driver'
+          description: Diisi bila akun memiliki profil driver.
+
+    Geofence:
+      type: object
+      properties:
+        name: { type: string, example: TALAUD }
+        bbox:
+          type: object
+          properties:
+            min_lat: { type: number, example: 3.63 }
+            min_lng: { type: number, example: 126.55 }
+            max_lat: { type: number, example: 5.60 }
+            max_lng: { type: number, example: 127.17 }
+        polygons:
+          type: array
+          description: Daftar cincin polygon, setiap titik dalam format [lat, lng].
+          items:
+            type: array
+            items:
+              type: array
+              items: { type: number }
+              minItems: 2
+              maxItems: 2
+        updated_at: { type: string, format: date-time }
+
+    GeofenceInput:
+      type: object
+      required: [polygons]
+      properties:
+        polygons:
+          type: array
+          items:
+            type: array
+            items:
+              type: array
+              items: { type: number }
+              minItems: 2
+              maxItems: 2
+        bbox:
+          type: object
+          description: Bila kosong, kotak pembatas dihitung otomatis dari polygon.
+          properties:
+            min_lat: { type: number }
+            min_lng: { type: number }
+            max_lat: { type: number }
+            max_lng: { type: number }
+
+    POI:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: 'Bandara Melonguane' }
+        category: { $ref: '#/components/schemas/POICategory' }
+        island: { type: string, example: Karakelang }
+        address: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+
+    POIInput:
+      type: object
+      required: [name, category, island, lat, lng]
+      properties:
+        name: { type: string, example: 'Bandara Melonguane' }
+        category: { $ref: '#/components/schemas/POICategory' }
+        island: { type: string, example: Karakelang }
+        address: { type: string }
+        lat: { type: number, example: 4.0068 }
+        lng: { type: number, example: 126.6729 }
+
+    Announcement:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        body: { type: string }
+        audience: { type: string, enum: [ALL, PASSENGER, DRIVER] }
+        severity: { type: string, enum: [INFO, WARNING, CRITICAL] }
+        active: { type: boolean }
+        published_at: { type: string, format: date-time }
+
+    AnnouncementInput:
+      type: object
+      required: [title, body]
+      properties:
+        title: { type: string }
+        body: { type: string }
+        audience: { type: string, enum: [ALL, PASSENGER, DRIVER], default: ALL }
+        severity: { type: string, enum: [INFO, WARNING, CRITICAL], default: INFO }
+
+    Quote:
+      type: object
+      properties:
+        pricing_id: { type: string, format: uuid }
+        vehicle_type: { $ref: '#/components/schemas/VehicleType' }
+        distance_km: { type: number }
+        duration_min: { type: number }
+        base_fare: { type: integer, format: int64 }
+        distance_fare: { type: integer, format: int64 }
+        time_fare: { type: integer, format: int64 }
+        subtotal: { type: integer, format: int64 }
+        surge_multiplier: { type: number, example: 1.0 }
+        surge_amount: { type: integer, format: int64 }
+        minimum_fare: { type: integer, format: int64 }
+        minimum_top_up: { type: integer, format: int64 }
+        total: { type: integer, format: int64, example: 45000 }
+        currency: { type: string, example: IDR }
+
+    EstimateRequest:
+      type: object
+      required: [pickup, dropoff, vehicle_type]
+      properties:
+        pickup: { $ref: '#/components/schemas/GeoPoint' }
+        dropoff: { $ref: '#/components/schemas/GeoPoint' }
+        vehicle_type: { $ref: '#/components/schemas/VehicleType' }
+
+    EstimateResponse:
+      type: object
+      properties:
+        quote: { $ref: '#/components/schemas/Quote' }
+        options:
+          type: array
+          description: Perbandingan tarif seluruh jenis layanan.
+          items: { $ref: '#/components/schemas/Quote' }
+        payment_methods:
+          type: array
+          description: Metode pembayaran yang sedang aktif dan dapat dipilih penumpang.
+          items: { $ref: '#/components/schemas/PaymentMethod' }
+        average_speed_kmh: { type: number }
+        route_geometry:
+          type: array
+          description: |
+            Geometri rute dalam format [lat, lng]. Kosong bila perutean tidak
+            tersedia atau gagal.
+          items:
+            type: array
+            items: { type: number }
+            minItems: 2
+            maxItems: 2
+
+    CreateTripRequest:
+      type: object
+      required: [pickup, dropoff, vehicle_type]
+      properties:
+        pickup: { $ref: '#/components/schemas/GeoPoint' }
+        dropoff: { $ref: '#/components/schemas/GeoPoint' }
+        pickup_address: { type: string }
+        dropoff_address: { type: string }
+        vehicle_type: { $ref: '#/components/schemas/VehicleType' }
+        payment_method:
+          allOf:
+            - $ref: '#/components/schemas/PaymentMethod'
+          description: Bila dikosongkan, sistem memakai metode aktif pertama yang tersedia.
+
+    Trip:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/TripStatus' }
+        vehicle_type: { $ref: '#/components/schemas/VehicleType' }
+        passenger_id: { type: string, format: uuid }
+        passenger_name: { type: string }
+        driver_id: { type: string, format: uuid, nullable: true }
+        driver_name: { type: string }
+        driver_phone: { type: string }
+        driver_plate: { type: string }
+        driver_point:
+          allOf:
+            - $ref: '#/components/schemas/GeoPoint'
+          description: Posisi driver terakhir bila tersedia.
+        pickup: { $ref: '#/components/schemas/GeoPoint' }
+        pickup_address: { type: string }
+        dropoff: { $ref: '#/components/schemas/GeoPoint' }
+        dropoff_address: { type: string }
+        distance_km: { type: number }
+        duration_min: { type: number }
+        fare_idr: { type: integer, format: int64 }
+        quote: { $ref: '#/components/schemas/Quote' }
+        payment_method:
+          allOf:
+            - $ref: '#/components/schemas/PaymentMethod'
+          description: Metode pembayaran yang dipilih penumpang saat memesan.
+        payment_status:
+          allOf:
+            - $ref: '#/components/schemas/PaymentStatus'
+          description: Status pembayaran daring trip (relevan untuk metode MIDTRANS).
+        rating:
+          type: integer
+          nullable: true
+          description: Nilai 1-5 yang diberikan penumpang bila sudah dinilai.
+        rating_comment: { type: string }
+        cancel_reason: { type: string }
+        requested_at: { type: string, format: date-time }
+        assigned_at: { type: string, format: date-time, nullable: true }
+        arriving_at: { type: string, format: date-time, nullable: true }
+        started_at: { type: string, format: date-time, nullable: true }
+        completed_at: { type: string, format: date-time, nullable: true }
+        cancelled_at: { type: string, format: date-time, nullable: true }
+
+    TripResponse:
+      type: object
+      properties:
+        trip: { $ref: '#/components/schemas/Trip' }
+        offered_drivers:
+          type: integer
+          description: Jumlah driver yang menerima tawaran saat trip dibuat.
+
+    TripRouteResponse:
+      type: object
+      properties:
+        distance_km: { type: number, example: 12.345 }
+        duration_min: { type: number, example: 26.4 }
+        geometry:
+          type: array
+          description: Titik jalur dalam format [lat, lng]. Kosong bila perutean gagal.
+          items:
+            type: array
+            items: { type: number }
+            minItems: 2
+            maxItems: 2
+
+    TripPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Trip' }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+
+    RatingResponse:
+      type: object
+      properties:
+        trip_id: { type: string, format: uuid }
+        score: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string }
+        driver_id: { type: string, format: uuid }
+        driver_rating:
+          type: number
+          description: Rata-rata rating driver setelah penilaian ini.
+        driver_rating_count:
+          type: integer
+          description: Jumlah penilaian yang menyusun rata-rata.
+        created_at: { type: string, format: date-time }
+
+    PaymentIntentResponse:
+      type: object
+      description: Niat pembayaran Snap yang dipakai klien untuk membuka halaman pembayaran Midtrans.
+      properties:
+        provider:
+          type: string
+          description: Penyedia pembayaran, selalu `MIDTRANS`.
+          example: MIDTRANS
+        token:
+          type: string
+          description: Snap token untuk memulai pembayaran di sisi klien.
+        redirect_url:
+          type: string
+          format: uri
+          description: URL halaman pembayaran Midtrans yang dapat dibuka langsung.
+
+    MidtransNotification:
+      type: object
+      description: |
+        Payload notifikasi webhook dari Midtrans. Klien tidak perlu mengirim ini
+        sendiri; server Midtrans yang memanggil endpoint webhook. Field di luar
+        daftar ini diabaikan.
+      properties:
+        order_id: { type: string }
+        status_code: { type: string }
+        gross_amount: { type: string }
+        signature_key: { type: string }
+        transaction_status:
+          type: string
+          description: 'Salah satu dari: capture, settlement, pending, deny, cancel, expire, failure.'
+        fraud_status: { type: string }
+        payment_type: { type: string }
+
+    Driver:
+      type: object
+      properties:
+        user_id: { type: string, format: uuid }
+        full_name: { type: string }
+        phone: { type: string }
+        license_number: { type: string }
+        vehicle_type: { $ref: '#/components/schemas/VehicleType' }
+        vehicle_plate: { type: string }
+        vehicle_brand: { type: string }
+        vehicle_color: { type: string }
+        status: { $ref: '#/components/schemas/DriverStatus' }
+        is_online: { type: boolean }
+        rating: { type: number }
+        rating_count: { type: integer }
+        total_trips: { type: integer }
+        last_point:
+          allOf:
+            - $ref: '#/components/schemas/GeoPoint'
+        last_location_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    DriverDetail:
+      type: object
+      properties:
+        driver: { $ref: '#/components/schemas/Driver' }
+        documents:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              doc_type: { type: string, enum: [SIM, STNK, KTP, SKCK, FOTO_KENDARAAN, SELFIE] }
+              file_url: { type: string }
+              status: { $ref: '#/components/schemas/DriverStatus' }
+              note: { type: string }
+              created_at: { type: string, format: date-time }
+
+    DriverPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Driver' }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+        summary:
+          type: object
+          properties:
+            total: { type: integer }
+            pending: { type: integer }
+            approved: { type: integer }
+            rejected: { type: integer }
+            online: { type: integer }
+
+    CreateUserRequest:
+      type: object
+      required: [full_name, password, roles]
+      properties:
+        email: { type: string, format: email }
+        phone: { type: string }
+        full_name: { type: string }
+        password: { type: string, format: password, minLength: 8 }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/Role' }
+        driver:
+          type: object
+          description: Wajib bila roles memuat DRIVER.
+          properties:
+            license_number: { type: string }
+            vehicle_type: { $ref: '#/components/schemas/VehicleType' }
+            vehicle_plate: { type: string }
+            vehicle_brand: { type: string }
+            vehicle_color: { type: string }
+
+    AdminUser:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        phone: { type: string }
+        full_name: { type: string }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/Role' }
+        status: { $ref: '#/components/schemas/UserStatus' }
+        driver:
+          allOf:
+            - $ref: '#/components/schemas/Driver'
+        created_at: { type: string, format: date-time }
+
+    Pricing:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        vehicle_type: { $ref: '#/components/schemas/VehicleType' }
+        base_fare: { type: integer, format: int64 }
+        per_km: { type: integer, format: int64 }
+        per_minute: { type: integer, format: int64 }
+        minimum_fare: { type: integer, format: int64 }
+        surge_multiplier: { type: number }
+        cancel_fee: { type: integer, format: int64 }
+        active: { type: boolean }
+        updated_at: { type: string, format: date-time }
+
+    PricingInput:
+      type: object
+      required: [vehicle_type, base_fare, per_km, minimum_fare]
+      properties:
+        vehicle_type: { $ref: '#/components/schemas/VehicleType' }
+        base_fare: { type: integer, format: int64, minimum: 0 }
+        per_km: { type: integer, format: int64, minimum: 1 }
+        per_minute: { type: integer, format: int64, minimum: 0 }
+        minimum_fare: { type: integer, format: int64, minimum: 0 }
+        surge_multiplier: { type: number, minimum: 1, maximum: 5, default: 1 }
+        cancel_fee: { type: integer, format: int64, minimum: 0 }
+        active: { type: boolean, default: true }
+
+    PaymentSettings:
+      type: object
+      description: Konfigurasi pembayaran yang diatur admin dari panel.
+      properties:
+        cash_active: { type: boolean }
+        midtrans_active: { type: boolean }
+        midtrans_server_key: { type: string }
+        midtrans_client_key: { type: string }
+        midtrans_merchant_id: { type: string }
+        midtrans_mode: { $ref: '#/components/schemas/MidtransMode' }
+        methods:
+          type: array
+          description: Metode pembayaran yang aktif saat ini.
+          items: { $ref: '#/components/schemas/PaymentMethod' }
+        updated_at: { type: string, format: date-time }
+
+    PaymentSettingsInput:
+      type: object
+      properties:
+        cash_active: { type: boolean, default: true }
+        midtrans_active: { type: boolean, default: false }
+        midtrans_server_key: { type: string, example: 'SB-Mid-server-xxxxxxxx' }
+        midtrans_client_key: { type: string, example: 'SB-Mid-client-xxxxxxxx' }
+        midtrans_merchant_id: { type: string, example: 'G123456789' }
+        midtrans_mode: { $ref: '#/components/schemas/MidtransMode' }
+
+    ActiveTripPoint:
+      type: object
+      properties:
+        trip_id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/TripStatus' }
+        vehicle_type: { $ref: '#/components/schemas/VehicleType' }
+        passenger_name: { type: string }
+        driver_name: { type: string }
+        driver_phone: { type: string }
+        driver_point:
+          allOf:
+            - $ref: '#/components/schemas/GeoPoint'
+        pickup: { $ref: '#/components/schemas/GeoPoint' }
+        dropoff: { $ref: '#/components/schemas/GeoPoint' }
+        fare_idr: { type: integer, format: int64 }
+        updated_at: { type: string, format: date-time }
+
+    TripStats:
+      type: object
+      properties:
+        trips_today: { type: integer }
+        active_trips: { type: integer }
+        drivers_online: { type: integer }
+        completed_today: { type: integer }
+        cancelled_today: { type: integer }
+        completion_rate: { type: number, example: 0.87 }
+        revenue_today_idr: { type: integer, format: int64 }
+
+    Offer:
+      type: object
+      properties:
+        trip_id: { type: string, format: uuid }
+        driver_id: { type: string, format: uuid }
+        vehicle_type: { $ref: '#/components/schemas/VehicleType' }
+        pickup: { $ref: '#/components/schemas/GeoPoint' }
+        dropoff: { $ref: '#/components/schemas/GeoPoint' }
+        pickup_address: { type: string }
+        dropoff_address: { type: string }
+        distance_km: { type: number }
+        fare_idr: { type: integer, format: int64 }
+        passenger_name: { type: string }
+        driver_distance_km: { type: number }
+        expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+
+    EarningsResponse:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        total_trips: { type: integer }
+        total_fare_idr: { type: integer, format: int64 }
+        completed_trips: { type: integer }
+        cancelled_trips: { type: integer }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Trip' }
+
+    AuditEntry:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        actor_id: { type: string, format: uuid }
+        actor_role: { type: string }
+        action: { type: string }
+        entity: { type: string }
+        entity_id: { type: string }
+        before: { type: object, additionalProperties: true, nullable: true }
+        after: { type: object, additionalProperties: true, nullable: true }
+        ip: { type: string }
+        created_at: { type: string, format: date-time }
