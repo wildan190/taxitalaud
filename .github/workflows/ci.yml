@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   pull_request:
   # Job berat (emulator Android) hanya jalan pada dispatch/schedule agar PR cepat.
   workflow_dispatch:
