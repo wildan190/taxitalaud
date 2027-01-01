@@ -11,6 +11,7 @@ import com.jetamp.taxitalaud.data.model.EstimateRequest
 import com.jetamp.taxitalaud.data.model.EstimateResponse
 import com.jetamp.taxitalaud.data.model.GeoPoint
 import com.jetamp.taxitalaud.data.model.Geofence
+import com.jetamp.taxitalaud.data.model.GeoPlace
 import com.jetamp.taxitalaud.data.model.LocationAck
 import com.jetamp.taxitalaud.data.model.LocationBody
 import com.jetamp.taxitalaud.data.model.LoginRequest
@@ -81,6 +82,19 @@ class TalaudRepository(
 
     suspend fun announcements(): AnnouncementPage = call { api.announcements(20) }
 
+    // --- Geocoding alamat ---
+    // Pencarian alamat (forward). Dipakai saat pengguna mengetik alamat.
+    suspend fun geoSearch(query: String, limit: Int = 8): List<GeoPlace> =
+        call { api.geoSearch(query, limit) }.items
+
+    // Penamaan koordinat (reverse). Dipakai untuk mengisi alamat dari posisi pin.
+    suspend fun geoReverse(point: GeoPoint): GeoPlace =
+        call { api.geoReverse(point.lat, point.lng) }
+
+    // Rute berkendara antara dua titik (garis rute navigasi driver).
+    suspend fun geoRoute(from: GeoPoint, to: GeoPoint): RouteResponse =
+        call { api.geoRoute(from.lat, from.lng, to.lat, to.lng) }
+
     // --- Trips ---
     suspend fun estimate(pickup: GeoPoint, dropoff: GeoPoint, vehicleType: String): EstimateResponse =
         call { api.estimate(EstimateRequest(pickup, dropoff, vehicleType)) }
@@ -128,4 +142,6 @@ class TalaudRepository(
     suspend fun rejectOffer(tripId: String) = call { api.rejectOffer(tripId) }
 
     suspend fun earnings(date: String? = null): EarningsResponse = call { api.driverEarnings(date) }
+
+    suspend fun driverHistory(limit: Int = 30): TripPage = call { api.driverTripHistory(limit = limit) }
 }

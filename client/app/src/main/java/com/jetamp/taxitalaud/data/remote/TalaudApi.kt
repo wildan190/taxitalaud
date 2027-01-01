@@ -10,6 +10,8 @@ import com.jetamp.taxitalaud.data.model.EarningsResponse
 import com.jetamp.taxitalaud.data.model.EstimateRequest
 import com.jetamp.taxitalaud.data.model.EstimateResponse
 import com.jetamp.taxitalaud.data.model.Geofence
+import com.jetamp.taxitalaud.data.model.GeoPlace
+import com.jetamp.taxitalaud.data.model.GeoSearchResponse
 import com.jetamp.taxitalaud.data.model.LocationAck
 import com.jetamp.taxitalaud.data.model.LocationBody
 import com.jetamp.taxitalaud.data.model.LoginRequest
@@ -76,6 +78,29 @@ interface TalaudApi {
 
     @GET("api/v1/announcements")
     suspend fun announcements(@Query("limit") limit: Int? = null): AnnouncementPage
+
+    // --- Geocoding alamat (semua peran) ---
+    // Pengguna memilih lokasi lewat alamat; koordinat tidak pernah diminta.
+    @GET("api/v1/geo/search")
+    suspend fun geoSearch(
+        @Query("q") query: String,
+        @Query("limit") limit: Int? = null,
+    ): GeoSearchResponse
+
+    @GET("api/v1/geo/reverse")
+    suspend fun geoReverse(
+        @Query("lat") lat: Double,
+        @Query("lng") lng: Double,
+    ): GeoPlace
+
+    // Rute berkendara antara dua titik (untuk garis rute navigasi driver).
+    @GET("api/v1/geo/route")
+    suspend fun geoRoute(
+        @Query("from_lat") fromLat: Double,
+        @Query("from_lng") fromLng: Double,
+        @Query("to_lat") toLat: Double,
+        @Query("to_lng") toLng: Double,
+    ): RouteResponse
 
     // --- Trips (penumpang) ---
     @POST("api/v1/trips/estimate")
@@ -145,4 +170,10 @@ interface TalaudApi {
 
     @GET("api/v1/driver/earnings")
     suspend fun driverEarnings(@Query("date") date: String? = null): EarningsResponse
+
+    @GET("api/v1/driver/trips/history")
+    suspend fun driverTripHistory(
+        @Query("limit") limit: Int? = null,
+        @Query("offset") offset: Int? = null,
+    ): TripPage
 }

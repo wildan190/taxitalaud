@@ -11,9 +11,14 @@ import (
 
 // Options menampung parameter penawaran order.
 type Options struct {
+	// SearchRadiusKM adalah radius awal pencarian (driver terdekat diprioritaskan).
 	SearchRadiusKM float64
-	MaxCandidates  int
-	OfferTTL       time.Duration
+	// MaxRadiusKM adalah radius batas atas. Bila kandidat pada radius awal
+	// kurang dari MaxCandidates, pencarian diperluas ke radius ini agar order
+	// tetap menemukan driver tanpa menawarkan terlalu jauh sejak awal.
+	MaxRadiusKM   float64
+	MaxCandidates int
+	OfferTTL      time.Duration
 }
 
 // Service mengatur penawaran dan pengambilan order.
@@ -43,6 +48,9 @@ func New(
 	if opts.SearchRadiusKM <= 0 {
 		opts.SearchRadiusKM = 8
 	}
+	if opts.MaxRadiusKM < opts.SearchRadiusKM {
+		opts.MaxRadiusKM = opts.SearchRadiusKM
+	}
 	if opts.MaxCandidates <= 0 {
 		opts.MaxCandidates = 5
 	}
@@ -57,58 +65,81 @@ func New(
 
 // Offer menawarkan trip ke driver terdekat yang relevan.
 // Mengembalikan jumlah driver yang benar-benar menerima tawaran.
+//
+// Strategi: cari pada radius awal (SearchRadiusKM) lebih dulu sehingga driver
+// terdekat diprioritaskan. Bila jumlah tawaran belum mencapai MaxCandidates,
+// pencarian diperluas ke MaxRadiusKM dalam satu putaran. Driver yang sama tidak
+// pernah ditawari dua kali dalam satu pemanggilan.
 func (s *Service) Offer(ctx context.Context, trip *domain.Trip) (int, error) {
 	if trip == nil || !trip.Status.IsActive() {
 		return 0, nil
 	}
 
 	vehicle := trip.VehicleType
-	candidates, err := s.geo.Search(ctx, trip.Pickup, s.opts.SearchRadiusKM, &vehicle, s.opts.MaxCandidates*3)
-	if err != nil {
-		return 0, err
+
+	// Radius pencarian berjenjang: dekat dulu, lalu diperluas bila kurang.
+	radii := []float64{s.opts.SearchRadiusKM}
+	if s.opts.MaxRadiusKM > s.opts.SearchRadiusKM {
+		radii = append(radii, s.opts.MaxRadiusKM)
 	}
 
 	now := s.clock.Now()
 	expiresAt := now.Add(s.opts.OfferTTL)
 	offered := 0
+	seen := make(map[string]struct{}, s.opts.MaxCandidates)
 
-	for _, candidate := range candidates {
+	for _, radius := range radii {
 		if offered >= s.opts.MaxCandidates {
 			break
 		}
-		declined, err := s.offers.HasDeclined(ctx, trip.ID, candidate.DriverID)
+		candidates, err := s.geo.Search(ctx, trip.Pickup, radius, &vehicle, s.opts.MaxCandidates*3)
 		if err != nil {
 			return offered, err
 		}
-		if declined {
-			continue
-		}
-		if s.driverBusy(ctx, candidate.DriverID) {
-			continue
-		}
 
-		offer := domain.Offer{
-			TripID:         trip.ID,
-			DriverID:       candidate.DriverID,
-			VehicleType:    vehicle,
-			Pickup:         trip.Pickup,
-			Dropoff:        trip.Dropoff,
-			PickupAddress:  trip.PickupAddress,
-			DropoffAddress: trip.DropoffAddress,
-			DistanceKM:     trip.DistanceKM,
-			FareIDR:        trip.FareIDR,
-			PassengerName:  trip.PassengerName,
-			DriverDistance: candidate.DistanceKM,
-			ExpiresAt:      expiresAt,
-			CreatedAt:      now,
+		for _, candidate := range candidates {
+			if offered >= s.opts.MaxCandidates {
+				break
+			}
+			if _, dup := seen[candidate.DriverID]; dup {
+				continue
+			}
+			seen[candidate.DriverID] = struct{}{}
+
+			declined, err := s.offers.HasDeclined(ctx, trip.ID, candidate.DriverID)
+			if err != nil {
+				return offered, err
+			}
+			if declined {
+				continue
+			}
+			if s.driverBusy(ctx, candidate.DriverID) {
+				continue
+			}
+
+			offer := domain.Offer{
+				TripID:         trip.ID,
+				DriverID:       candidate.DriverID,
+				VehicleType:    vehicle,
+				Pickup:         trip.Pickup,
+				Dropoff:        trip.Dropoff,
+				PickupAddress:  trip.PickupAddress,
+				DropoffAddress: trip.DropoffAddress,
+				DistanceKM:     trip.DistanceKM,
+				FareIDR:        trip.FareIDR,
+				PassengerName:  trip.PassengerName,
+				DriverDistance: candidate.DistanceKM,
+				ExpiresAt:      expiresAt,
+				CreatedAt:      now,
+			}
+			if err := s.offers.Put(ctx, offer, s.opts.OfferTTL); err != nil {
+				return offered, err
+			}
+			_ = s.pub.PublishUser(ctx, candidate.DriverID, domain.Event{
+				Type: domain.EventTripOffer, TripID: trip.ID, UserID: candidate.DriverID, Data: offer,
+			})
+			offered++
 		}
-		if err := s.offers.Put(ctx, offer, s.opts.OfferTTL); err != nil {
-			return offered, err
-		}
-		_ = s.pub.PublishUser(ctx, candidate.DriverID, domain.Event{
-			Type: domain.EventTripOffer, TripID: trip.ID, UserID: candidate.DriverID, Data: offer,
-		})
-		offered++
 	}
 
 	return offered, nil

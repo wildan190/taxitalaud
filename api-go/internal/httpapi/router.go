@@ -18,6 +18,7 @@ import (
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/admin"
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/auth"
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/drivers"
+	"github.com/jetamp/taxi-talaud/api-go/internal/service/geocode"
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/geofence"
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/payment"
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/trips"
@@ -38,6 +39,7 @@ type Deps struct {
 	Hub           *realtime.Hub
 	Auth          *auth.Service
 	Geofence      *geofence.Service
+	Geocode       *geocode.Client
 	Trips         *trips.Service
 	Drivers       *drivers.Service
 	Admin         *admin.Service
@@ -121,6 +123,12 @@ func New(deps Deps) http.Handler {
 			r.Post("/auth/logout", s.logout)
 			r.Get("/announcements", s.listAnnouncements)
 
+			// Geocoding alamat (semua peran): pengguna memilih lokasi lewat
+			// alamat, bukan mengisi koordinat.
+			r.Get("/geo/search", s.geoSearch)
+			r.Get("/geo/reverse", s.geoReverse)
+			r.Get("/geo/route", s.geoRoute)
+
 			r.Get("/trips/{tripId}", s.getTrip)
 			r.Get("/trips/{tripId}/route", s.tripRoute)
 			r.Post("/trips/{tripId}/cancel", s.cancelTrip)
@@ -147,6 +155,7 @@ func New(deps Deps) http.Handler {
 				r.Post("/driver/offers/{tripId}/accept", s.driverAccept)
 				r.Post("/driver/offers/{tripId}/reject", s.driverReject)
 				r.Get("/driver/earnings", s.driverEarnings)
+				r.Get("/driver/trips/history", s.driverTripHistory)
 				r.Post("/trips/{tripId}/status", s.updateTripStatus)
 			})
 

@@ -1,5 +1,6 @@
 package com.jetamp.taxitalaud.ui.passenger
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,10 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -29,23 +31,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jetamp.taxitalaud.data.model.Poi
 import com.jetamp.taxitalaud.data.model.Trip
+import com.jetamp.taxitalaud.ui.components.IconBadge
+import com.jetamp.taxitalaud.ui.theme.Orange
+import com.jetamp.taxitalaud.ui.theme.OrangeSoft
 
-// Dialog pemilih titik dari daftar POI, dengan opsi memasukkan koordinat manual.
+// Dialog pemilih titik dari daftar POI. Setiap baris dapat ditekan untuk memilih,
+// atau berpindah ke pencarian alamat di peta.
 @Composable
 internal fun PoiPickerDialog(
     title: String,
     pois: List<Poi>,
     onPick: (Poi) -> Unit,
-    onManual: () -> Unit,
+    onPickOnMap: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        shape = MaterialTheme.shapes.large,
+        title = { Text(title, fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 if (pois.isEmpty()) {
@@ -56,17 +63,32 @@ internal fun PoiPickerDialog(
                 } else {
                     LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
                         items(pois) { poi ->
-                            Column(
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clickable { onPick(poi) }
                                     .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(poi.name, style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    text = "${poi.category} · ${poi.island}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                IconBadge(
+                                    icon = Icons.Filled.LocationOn,
+                                    tint = Orange,
+                                    container = OrangeSoft,
+                                    size = 34.dp,
                                 )
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = poi.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Text(
+                                        text = "${poi.category} · ${poi.island}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
@@ -74,76 +96,14 @@ internal fun PoiPickerDialog(
                 Spacer(Modifier.height(8.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(4.dp))
-                TextButton(onClick = onManual, modifier = Modifier.testTag("btn_manual_coord")) {
-                    Text("Masukkan koordinat manual")
+                TextButton(onClick = onPickOnMap, modifier = Modifier.testTag("btn_pick_on_map")) {
+                    Text("Cari alamat di peta")
                 }
             }
         },
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Tutup") }
-        },
-    )
-}
-
-// Dialog masukan koordinat manual (mis. untuk menguji penolakan geofence).
-@Composable
-internal fun ManualCoordinateDialog(
-    title: String,
-    onConfirm: (Double, Double) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var lat by remember { mutableStateOf("") }
-    var lng by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column {
-                Text(
-                    text = "Gunakan koordinat di luar Talaud untuk menguji penolakan geofence.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = lat,
-                    onValueChange = { lat = it },
-                    label = { Text("Latitude") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("field_lat"),
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = lng,
-                    onValueChange = { lng = it },
-                    label = { Text("Longitude") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("field_lng"),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val latValue = lat.replace(',', '.').toDoubleOrNull()
-                    val lngValue = lng.replace(',', '.').toDoubleOrNull()
-                    if (latValue != null && lngValue != null) onConfirm(latValue, lngValue)
-                },
-                modifier = Modifier.testTag("btn_manual_confirm"),
-            ) {
-                Text("Gunakan")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
         },
     )
 }
@@ -161,7 +121,8 @@ internal fun RatingDialog(
 
     AlertDialog(
         onDismissRequest = { if (!submitting) onDismiss() },
-        title = { Text("Nilai perjalanan") },
+        shape = MaterialTheme.shapes.large,
+        title = { Text("Nilai perjalanan", fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 Text(

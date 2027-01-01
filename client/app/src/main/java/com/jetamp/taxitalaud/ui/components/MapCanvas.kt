@@ -101,7 +101,7 @@ fun MapCanvas(
 // direktori aplikasi, dan identitas User-Agent sesuai kebijakan penggunaan
 // ubin OSM. Konfigurasi cache membuat peta berfungsi luring untuk area yang
 // pernah dibuka.
-private fun createMapView(context: Context): MapView {
+internal fun createMapView(context: Context): MapView {
     val config = Configuration.getInstance()
     config.load(context, context.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
     config.userAgentValue = context.packageName

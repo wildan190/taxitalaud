@@ -40,7 +40,7 @@ class DriverViewModel(
         refresh()
     }
 
-    // Memuat profil driver, status online, tawaran, dan pendapatan hari ini.
+    // Memuat profil driver, status online, tawaran, pendapatan, dan riwayat.
     fun refresh() {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
@@ -48,8 +48,10 @@ class DriverViewModel(
                 val driver = repo.driverMe()
                 val offers = repo.driverOffers()
                 val earnings = repo.earnings()
-                Triple(driver, offers, earnings)
-            }.onSuccess { (driver, offers, earnings) ->
+                val history = repo.driverHistory()
+                Triple(driver, offers, earnings) to history
+            }.onSuccess { (summary, history) ->
+                val (driver, offers, earnings) = summary
                 _state.update {
                     it.copy(
                         loading = false,
@@ -57,10 +59,19 @@ class DriverViewModel(
                         online = driver.isOnline,
                         offers = offers.items,
                         earnings = earnings,
+                        history = history.items,
                     )
                 }
                 if (driver.isOnline) startHeartbeat() else stopHeartbeat()
             }.onFailure { fail(it) }
+        }
+    }
+
+    // Memuat ulang riwayat perjalanan driver.
+    fun loadHistory() {
+        viewModelScope.launch {
+            runCatching { repo.driverHistory() }
+                .onSuccess { page -> _state.update { it.copy(history = page.items) } }
         }
     }
 
@@ -183,7 +194,7 @@ class DriverViewModel(
         fun actionLabel(status: String): String? = when (status) {
             "DRIVER_ASSIGNED" -> "Mulai menuju lokasi"
             "DRIVER_ARRIVING" -> "Mulai perjalanan"
-            "IN_PROGRESS" -> "Selesaikan perjalanan"
+            "IN_PROGRESS" -> "Turunkan penumpang"
             else -> null
         }
     }

@@ -3,6 +3,7 @@ package com.jetamp.taxitalaud.ui.passenger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jetamp.taxitalaud.data.model.CreateTripRequest
+import com.jetamp.taxitalaud.data.model.GeoPlace
 import com.jetamp.taxitalaud.data.model.GeoPoint
 import com.jetamp.taxitalaud.data.model.Poi
 import com.jetamp.taxitalaud.data.repo.TalaudRepository
@@ -95,16 +96,22 @@ class PassengerViewModel(
         }
     }
 
-    // Menetapkan titik jemput dari koordinat manual (mis. untuk uji geofence).
-    fun setPickupManual(lat: Double, lng: Double) {
-        if (lat == 0.0 && lng == 0.0) {
-            uiState.update { it.copy(error = "Koordinat jemput tidak valid.") }
+    // Menyimpan detail alamat tujuan yang diketik penumpang (patokan, dll.).
+    fun setDropoffDetail(text: String) {
+        uiState.update { it.copy(dropoffDetail = text) }
+    }
+
+    // Menetapkan titik jemput dari hasil pemilihan di peta/alamat. Label yang
+    // disimpan adalah alamat yang dapat dibaca manusia, bukan koordinat.
+    fun setPickup(point: GeoPoint, address: String) {
+        if (point.lat == 0.0 && point.lng == 0.0) {
+            uiState.update { it.copy(error = "Titik jemput tidak valid.") }
             return
         }
         uiState.update {
             it.copy(
-                pickup = GeoPoint(lat, lng),
-                pickupLabel = "Koordinat %.5f, %.5f".format(lat, lng),
+                pickup = point,
+                pickupLabel = address.ifBlank { "Titik jemput" },
                 estimate = null,
                 route = emptyList(),
                 error = null,
@@ -112,21 +119,30 @@ class PassengerViewModel(
         }
     }
 
-    fun setDropoffManual(lat: Double, lng: Double) {
-        if (lat == 0.0 && lng == 0.0) {
-            uiState.update { it.copy(error = "Koordinat tujuan tidak valid.") }
+    // Menetapkan titik tujuan dari hasil pemilihan di peta/alamat.
+    fun setDropoff(point: GeoPoint, address: String) {
+        if (point.lat == 0.0 && point.lng == 0.0) {
+            uiState.update { it.copy(error = "Titik tujuan tidak valid.") }
             return
         }
         uiState.update {
             it.copy(
-                dropoff = GeoPoint(lat, lng),
-                dropoffLabel = "Koordinat %.5f, %.5f".format(lat, lng),
+                dropoff = point,
+                dropoffLabel = address.ifBlank { "Titik tujuan" },
                 estimate = null,
                 route = emptyList(),
                 error = null,
             )
         }
     }
+
+    // Pencarian alamat (geocoding). Mengembalikan daftar tempat yang dapat dipilih.
+    suspend fun searchAddress(query: String): List<GeoPlace> =
+        runCatching { repo.geoSearch(query) }.getOrDefault(emptyList())
+
+    // Menamai sebuah titik menjadi alamat (reverse geocoding) untuk pengisian otomatis.
+    suspend fun reverseAddress(point: GeoPoint): String =
+        runCatching { repo.geoReverse(point).displayName }.getOrDefault("")
 
     // Memakai lokasi perangkat saat ini sebagai titik jemput.
     fun useMyLocationAsPickup() {
@@ -196,7 +212,10 @@ class PassengerViewModel(
                     pickup = pickup,
                     dropoff = dropoff,
                     pickupAddress = current.pickupLabel,
-                    dropoffAddress = current.dropoffLabel,
+                    // Gabungkan nama titik tujuan dengan detail alamat dari penumpang.
+                    dropoffAddress = listOf(current.dropoffLabel, current.dropoffDetail.trim())
+                        .filter { it.isNotBlank() }
+                        .joinToString(" — "),
                     vehicleType = current.vehicleType,
                     // Pakai pilihan penumpang; bila kosong ikuti metode aktif pertama.
                     paymentMethod = current.paymentMethod.ifBlank { estimate.paymentMethods.firstOrNull() ?: "" },
@@ -210,6 +229,9 @@ class PassengerViewModel(
                         loading = false,
                         estimate = estimate,
                         activeTrip = trip,
+                        // Mulai trip baru: kosongkan posisi & rute penjemputan lama.
+                        driverPoint = null,
+                        pickupRoute = emptyList(),
                         // Pratinjau rute dari estimasi; geometri trip dimuat menyusul.
                         route = estimate.routeGeometry.toGeoPoints(),
                         info = "Pesanan dibuat. Mencari driver terdekat…",
@@ -233,6 +255,8 @@ class PassengerViewModel(
                             loading = false,
                             activeTrip = null,
                             route = emptyList(),
+                            driverPoint = null,
+                            pickupRoute = emptyList(),
                             history = mergeHistory(it.history, updated),
                             info = "Perjalanan dibatalkan.",
                         )

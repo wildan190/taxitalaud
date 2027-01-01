@@ -10,6 +10,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,6 +31,7 @@ fun DriverScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val approved = state.driver?.status == "APPROVED"
+    var navigationOpen by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -78,6 +82,7 @@ fun DriverScreen(
                     DriverActiveTripCard(
                         trip = trip,
                         route = state.route,
+                        onNavigate = { navigationOpen = true },
                         onAdvance = viewModel::advanceTrip,
                         onCancel = { viewModel.cancelTrip() },
                     )
@@ -95,7 +100,21 @@ fun DriverScreen(
             }
 
             item { DriverEarningsCard(state.earnings, onRefresh = viewModel::loadEarnings) }
+            item { DriverHistoryCard(state.history) }
             item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+
+    // Layar navigasi penuh (garis rute menuju jemput/tujuan) saat driver memintanya.
+    state.activeTrip?.let { trip ->
+        if (navigationOpen) {
+            DriverNavigationScreen(
+                trip = trip,
+                driverLocation = viewModel.location.lastKnown(),
+                onExit = { navigationOpen = false },
+                onAdvance = viewModel::advanceTrip,
+                loadRoute = { from, to -> runCatching { viewModel.repo.geoRoute(from, to) }.getOrNull() },
+            )
         }
     }
 }

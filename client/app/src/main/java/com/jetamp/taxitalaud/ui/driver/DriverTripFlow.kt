@@ -44,6 +44,7 @@ internal fun DriverViewModel.applyTripUpdate(trip: Trip) {
         routeForTrip = null
         _state.update { it.copy(activeTrip = null, route = emptyList(), info = "Trip $label.") }
         loadEarnings()
+        loadHistory()
     } else {
         _state.update { it.copy(activeTrip = trip) }
         loadRoute(trip.id)

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountCircle
@@ -22,9 +21,10 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocalTaxi
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,8 +47,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jetamp.taxitalaud.data.local.Session
 
-private val OnlineDot = Color(0xFF2E7D32)
-private val OfflineDot = Color(0xFF9E9E9E)
+private val OnlineDot = Color(0xFF0EA55B)
+private val OfflineDot = Color(0xFF9CA3AF)
 
 // Spanduk pesan yang dapat ditutup; dipakai untuk galat & info pada seluruh layar.
 @Composable
@@ -70,11 +71,11 @@ fun MessageBanner(
 
     Surface(
         color = container,
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+            modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -83,7 +84,7 @@ fun MessageBanner(
                 tint = content,
                 modifier = Modifier.size(20.dp),
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(10.dp))
             Text(
                 text = message,
                 modifier = Modifier.weight(1f),
@@ -97,21 +98,26 @@ fun MessageBanner(
     }
 }
 
-// Kartu bersjudul untuk mengelompokkan isi layar.
+// Kartu bersjudul putih membulat dengan bayangan tipis untuk mengelompokkan isi.
 @Composable
 fun SectionCard(
     title: String,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    ElevatedCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             content()
         }
     }
@@ -128,7 +134,7 @@ fun KeyValueRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -139,8 +145,8 @@ fun KeyValueRow(
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (emphasis) FontWeight.Bold else FontWeight.Normal,
+            style = if (emphasis) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+            fontWeight = if (emphasis) FontWeight.Bold else FontWeight.Medium,
             color = if (emphasis) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -157,17 +163,21 @@ fun StatusPill(
     Surface(color = container, shape = CircleShape, modifier = modifier) {
         Text(
             text = text,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             style = MaterialTheme.typography.labelMedium,
             color = contentColor,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }
 
 // Indikator kecil status koneksi realtime.
 @Composable
-fun ConnectionDot(connected: Boolean, modifier: Modifier = Modifier) {
+fun ConnectionDot(
+    connected: Boolean,
+    modifier: Modifier = Modifier,
+    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
@@ -179,12 +189,12 @@ fun ConnectionDot(connected: Boolean, modifier: Modifier = Modifier) {
         Text(
             text = if (connected) "Realtime aktif" else "Realtime terputus",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = contentColor,
         )
     }
 }
 
-// Bilah atas standar dengan menu akun (ganti peran & keluar).
+// Bilah atas oranye khas brand dengan menu akun (ganti peran & keluar).
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TalaudTopBar(
@@ -195,22 +205,31 @@ fun TalaudTopBar(
     connected: Boolean = false,
 ) {
     TopAppBar(
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            titleContentColor = Color.White,
+            actionIconContentColor = Color.White,
+        ),
         title = {
             Column {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                 )
                 Text(
                     text = "Kepulauan Talaud · WITA",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color.White.copy(alpha = 0.85f),
                 )
             }
         },
         actions = {
-            ConnectionDot(connected = connected, modifier = Modifier.padding(end = 4.dp))
+            ConnectionDot(
+                connected = connected,
+                contentColor = Color.White.copy(alpha = 0.9f),
+                modifier = Modifier.padding(end = 2.dp),
+            )
             AccountMenu(
                 session = session,
                 onSwitchRole = onSwitchRole,

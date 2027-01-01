@@ -18,6 +18,8 @@ data class DriverUiState(
     // Geometri rute trip aktif untuk digambar di peta.
     val route: List<GeoPoint> = emptyList(),
     val earnings: EarningsResponse? = null,
+    // Riwayat perjalanan yang pernah ditangani driver.
+    val history: List<Trip> = emptyList(),
     // Status konektivitas WebSocket realtime.
     val realtimeConnected: Boolean = false,
 )

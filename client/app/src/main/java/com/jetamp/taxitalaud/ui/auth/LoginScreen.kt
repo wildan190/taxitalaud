@@ -1,26 +1,30 @@
 package com.jetamp.taxitalaud.ui.auth
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,14 +33,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jetamp.taxitalaud.ui.components.BrandLogo
 import com.jetamp.taxitalaud.ui.components.MessageBanner
+import com.jetamp.taxitalaud.ui.theme.Orange
+import com.jetamp.taxitalaud.ui.theme.OrangeLight
 
-// Layar masuk: login email/telepon + kata sandi, atau login lewat OTP telepon.
+// Layar masuk: hero oranye bermerek logo, lalu kartu putih berisi tab
+// login email/sandi atau login lewat OTP telepon.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginScreen(viewModel: AuthViewModel) {
@@ -48,81 +59,124 @@ fun LoginScreen(viewModel: AuthViewModel) {
     var phone by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
 
-    Scaffold { padding ->
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(OrangeLight, Orange))),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .statusBarsPadding(),
         ) {
-            Spacer(Modifier.height(24.dp))
-            Text(
-                text = "Taxi Talaud",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "Taksi & ojek antar-pulau Kabupaten Kepulauan Talaud.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(24.dp))
+            LoginHero()
 
-            PrimaryTabRow(selectedTabIndex = mode) {
-                Tab(
-                    selected = mode == 0,
-                    onClick = {
-                        mode = 0
-                        viewModel.dismissMessages()
-                    },
-                    text = { Text("Email / Sandi") },
-                )
-                Tab(
-                    selected = mode == 1,
-                    onClick = {
-                        mode = 1
-                        viewModel.dismissMessages()
-                    },
-                    text = { Text("OTP Telepon") },
-                )
-            }
-            Spacer(Modifier.height(20.dp))
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        // Naikkan konten agar field login/OTP tidak tertutup keyboard.
+                        .imePadding()
+                        .padding(horizontal = 24.dp, vertical = 24.dp)
+                        .navigationBarsPadding(),
+                ) {
+                    Text("Masuk ke akun", style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Pesan taksi & ojek di Kepulauan Talaud. Pilih cara masuk yang Anda inginkan.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(20.dp))
 
-            state.error?.let {
-                MessageBanner(message = it, isError = true, onDismiss = viewModel::dismissMessages)
-                Spacer(Modifier.height(12.dp))
-            }
-            state.info?.let {
-                MessageBanner(message = it, isError = false, onDismiss = viewModel::dismissMessages)
-                Spacer(Modifier.height(12.dp))
-            }
+                    PrimaryTabRow(selectedTabIndex = mode) {
+                        Tab(
+                            selected = mode == 0,
+                            onClick = {
+                                mode = 0
+                                viewModel.dismissMessages()
+                            },
+                            text = { Text("Email / Sandi") },
+                        )
+                        Tab(
+                            selected = mode == 1,
+                            onClick = {
+                                mode = 1
+                                viewModel.dismissMessages()
+                            },
+                            text = { Text("OTP Telepon") },
+                        )
+                    }
+                    Spacer(Modifier.height(20.dp))
 
-            if (mode == 0) {
-                PasswordLoginForm(
-                    login = login,
-                    password = password,
-                    loading = state.loading,
-                    onLoginChange = { login = it },
-                    onPasswordChange = { password = it },
-                    onSubmit = { viewModel.login(login, password) },
-                )
-            } else {
-                OtpLoginForm(
-                    phone = phone,
-                    code = code,
-                    otpPhone = state.otpPhone,
-                    loading = state.loading,
-                    onPhoneChange = { phone = it },
-                    onCodeChange = { code = it },
-                    onRequest = { viewModel.requestOtp(phone) },
-                    onVerify = { viewModel.verifyOtp(code) },
-                    onCancel = { viewModel.cancelOtp() },
-                )
+                    state.error?.let {
+                        MessageBanner(message = it, isError = true, onDismiss = viewModel::dismissMessages)
+                        Spacer(Modifier.height(12.dp))
+                    }
+                    state.info?.let {
+                        MessageBanner(message = it, isError = false, onDismiss = viewModel::dismissMessages)
+                        Spacer(Modifier.height(12.dp))
+                    }
+
+                    if (mode == 0) {
+                        PasswordLoginForm(
+                            login = login,
+                            password = password,
+                            loading = state.loading,
+                            onLoginChange = { login = it },
+                            onPasswordChange = { password = it },
+                            onSubmit = { viewModel.login(login, password) },
+                        )
+                    } else {
+                        OtpLoginForm(
+                            phone = phone,
+                            code = code,
+                            otpPhone = state.otpPhone,
+                            loading = state.loading,
+                            onPhoneChange = { phone = it },
+                            onCodeChange = { code = it },
+                            onRequest = { viewModel.requestOtp(phone) },
+                            onVerify = { viewModel.verifyOtp(code) },
+                            onCancel = { viewModel.cancelOtp() },
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
             }
         }
+    }
+}
+
+// Bagian atas layar masuk: logo aplikasi dan slogan.
+@Composable
+private fun LoginHero() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BrandLogo(size = 96.dp)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "Taxi Talaud",
+            style = MaterialTheme.typography.headlineMedium,
+            color = Color.White,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "Taksi & ojek antar-pulau Kabupaten Kepulauan Talaud.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White.copy(alpha = 0.92f),
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -141,6 +195,7 @@ private fun PasswordLoginForm(
             onValueChange = onLoginChange,
             label = { Text("Email atau nomor telepon") },
             singleLine = true,
+            shape = MaterialTheme.shapes.medium,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -150,6 +205,7 @@ private fun PasswordLoginForm(
             onValueChange = onPasswordChange,
             label = { Text("Kata sandi") },
             singleLine = true,
+            shape = MaterialTheme.shapes.medium,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
@@ -158,13 +214,12 @@ private fun PasswordLoginForm(
         Button(
             onClick = onSubmit,
             enabled = !loading,
-            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
         ) {
-            if (loading) {
-                CircularProgressIndicator(modifier = Modifier.height(18.dp), strokeWidth = 2.dp)
-            } else {
-                Text("Masuk")
-            }
+            Text(if (loading) "Memproses…" else "Masuk", fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -188,6 +243,7 @@ private fun OtpLoginForm(
             label = { Text("Nomor telepon (mis. +62812xxxxxxx)") },
             singleLine = true,
             enabled = otpPhone == null,
+            shape = MaterialTheme.shapes.medium,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -196,9 +252,12 @@ private fun OtpLoginForm(
             Button(
                 onClick = onRequest,
                 enabled = !loading,
-                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
             ) {
-                Text(if (loading) "Mengirim..." else "Kirim kode OTP")
+                Text(if (loading) "Mengirim…" else "Kirim kode OTP", fontWeight = FontWeight.SemiBold)
             }
         } else {
             OutlinedTextField(
@@ -206,20 +265,27 @@ private fun OtpLoginForm(
                 onValueChange = onCodeChange,
                 label = { Text("Kode OTP 6 digit") },
                 singleLine = true,
+                shape = MaterialTheme.shapes.medium,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 modifier = Modifier.fillMaxWidth(),
             )
             Button(
                 onClick = onVerify,
                 enabled = !loading,
-                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
             ) {
-                Text(if (loading) "Memverifikasi..." else "Verifikasi & Masuk")
+                Text(if (loading) "Memverifikasi…" else "Verifikasi & Masuk", fontWeight = FontWeight.SemiBold)
             }
             OutlinedButton(
                 onClick = onCancel,
                 enabled = !loading,
-                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
             ) {
                 Text("Ganti nomor")
             }

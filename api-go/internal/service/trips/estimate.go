@@ -70,3 +70,12 @@ func (s *Service) rideMetrics(ctx context.Context, from, to domain.GeoPoint) (fl
 	metrics := s.rideRoute(ctx, from, to)
 	return metrics.DistanceKM, metrics.DurationMin
 }
+
+// RouteBetween menghitung rute berkendara antara dua titik sembarang. Dipakai
+// untuk navigasi (mis. garis rute driver menuju titik jemput/tujuan berikutnya).
+func (s *Service) RouteBetween(ctx context.Context, from, to domain.GeoPoint) (domain.RouteMetrics, error) {
+	if !from.Valid() || !to.Valid() {
+		return domain.RouteMetrics{}, domain.ErrValidation("titik rute tidak valid")
+	}
+	return s.rideRoute(ctx, from, to), nil
+}

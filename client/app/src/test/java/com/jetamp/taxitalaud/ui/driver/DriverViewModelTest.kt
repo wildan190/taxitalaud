@@ -6,6 +6,7 @@ import com.jetamp.taxitalaud.data.model.EarningsResponse
 import com.jetamp.taxitalaud.data.model.Offer
 import com.jetamp.taxitalaud.data.model.OfferPage
 import com.jetamp.taxitalaud.data.model.Trip
+import com.jetamp.taxitalaud.data.model.TripPage
 import com.jetamp.taxitalaud.data.model.TripResponse
 import com.jetamp.taxitalaud.data.repo.TalaudRepository
 import com.jetamp.taxitalaud.platform.LocationProvider
@@ -49,6 +50,7 @@ class DriverViewModelTest {
             date = "2026-12-31", totalTrips = 3, totalFareIdr = 150_000,
             completedTrips = 3, cancelledTrips = 0,
         )
+        coEvery { repo.driverHistory(any()) } returns TripPage()
     }
 
     @Test
@@ -64,7 +66,7 @@ class DriverViewModelTest {
     fun `label aksi mengikuti status trip`() {
         assertEquals("Mulai menuju lokasi", DriverViewModel.actionLabel("DRIVER_ASSIGNED"))
         assertEquals("Mulai perjalanan", DriverViewModel.actionLabel("DRIVER_ARRIVING"))
-        assertEquals("Selesaikan perjalanan", DriverViewModel.actionLabel("IN_PROGRESS"))
+        assertEquals("Turunkan penumpang", DriverViewModel.actionLabel("IN_PROGRESS"))
         assertNull(DriverViewModel.actionLabel("COMPLETED"))
     }
 

@@ -28,6 +28,7 @@ import (
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/auth"
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/dispatch"
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/drivers"
+	"github.com/jetamp/taxi-talaud/api-go/internal/service/geocode"
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/geofence"
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/payment"
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/routing"
@@ -122,8 +123,13 @@ func run() error {
 
 	geofenceService := geofence.New(geofenceRepo, clock, 0)
 
+	// Geocoding alamat Nominatim: mengubah alamat <-> koordinat agar pengguna
+	// tidak perlu mengisi latitude/longitude.
+	geocodeClient := geocode.New(cfg.GeocodeBaseURL, "taxi-talaud-api", log)
+
 	dispatchService := dispatch.New(tripRepo, geoIndex, offerStore, lockStore, hub, clock, dispatch.Options{
 		SearchRadiusKM: cfg.DispatchSearchRadiusKM,
+		MaxRadiusKM:    cfg.DispatchMaxRadiusKM,
 		MaxCandidates:  cfg.DispatchMaxCandidates,
 		OfferTTL:       cfg.DispatchOfferTTL,
 	})
@@ -168,6 +174,7 @@ func run() error {
 		Hub:           hub,
 		Auth:          authService,
 		Geofence:      geofenceService,
+		Geocode:       geocodeClient,
 		Trips:         tripsService,
 		Drivers:       driversService,
 		Admin:         adminService,

@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.TaxiTalaud" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Tema dasar: tanpa action bar, latar abu terang agar tidak ada kedipan
+         putih, dan bilah sistem transparan (edge-to-edge). -->
+    <style name="Theme.TaxiTalaud" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/brand_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>

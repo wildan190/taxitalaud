@@ -40,6 +40,18 @@ data class Poi(
 @Serializable
 data class PoiPage(val items: List<Poi> = emptyList(), val islands: List<String> = emptyList())
 
+// Hasil geocoding alamat: satu tempat dengan alamat yang dapat dibaca manusia.
+// Dipakai agar pengguna memilih lokasi lewat alamat, bukan koordinat.
+@Serializable
+data class GeoPlace(
+    @SerialName("display_name") val displayName: String = "",
+    val lat: Double = 0.0,
+    val lng: Double = 0.0,
+)
+
+@Serializable
+data class GeoSearchResponse(val items: List<GeoPlace> = emptyList())
+
 @Serializable
 data class Announcement(
     val id: String = "",

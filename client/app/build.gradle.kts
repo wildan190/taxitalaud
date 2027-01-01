@@ -19,9 +19,12 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Basis URL API. Secara bawaan menunjuk ke mesin host dari emulator
-        // Android (10.0.2.2 = localhost host). Ubah sesuai lingkungan.
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
+        // Basis URL API. Bawaan menunjuk ke host dari emulator Android
+        // (10.0.2.2 = localhost host). Untuk perangkat fisik, lewati opsi Gradle:
+        //   ./gradlew installDebug -PapiBaseUrl=http://127.0.0.1:8080/
+        // dipakai bersama `adb reverse tcp:8080 tcp:8080`, atau isi alamat LAN host.
+        val apiBaseUrl = (project.findProperty("apiBaseUrl") as String?) ?: "http://10.0.2.2:8080/"
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 
     buildTypes {

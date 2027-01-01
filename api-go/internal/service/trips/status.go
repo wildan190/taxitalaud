@@ -42,6 +42,15 @@ func (s *Service) History(ctx context.Context, passengerID string, limit, offset
 	})
 }
 
+// DriverHistory mengambil riwayat perjalanan yang pernah ditangani seorang driver.
+func (s *Service) DriverHistory(ctx context.Context, driverID string, limit, offset int) ([]domain.Trip, int, error) {
+	return s.trips.List(ctx, domain.TripFilter{
+		DriverID: driverID,
+		Limit:    limit,
+		Offset:   offset,
+	})
+}
+
 // Cancel membatalkan trip oleh penumpang, driver terkait, atau admin.
 func (s *Service) Cancel(ctx context.Context, tripID string, actor Actor, reason string) (*domain.Trip, error) {
 	trip, err := s.trips.ByID(ctx, tripID)

@@ -20,8 +20,14 @@ data class PassengerUiState(
     val pickupLabel: String = "",
     val dropoff: GeoPoint? = null,
     val dropoffLabel: String = "",
+    // Detail alamat tujuan dari penumpang (patokan, warna rumah, dsb.).
+    val dropoffDetail: String = "",
     // Geometri rute untuk digambar di peta (pratinjau & trip aktif).
     val route: List<GeoPoint> = emptyList(),
+    // Posisi live driver (dari peristiwa driver.location) saat menuju penumpang.
+    val driverPoint: GeoPoint? = null,
+    // Geometri rute driver -> titik jemput, diperbarui selama fase penjemputan.
+    val pickupRoute: List<GeoPoint> = emptyList(),
     val vehicleType: String = "TAXI",
     // Metode pembayaran pilihan penumpang (CASH/MIDTRANS). Kosong = ikuti server.
     val paymentMethod: String = "",

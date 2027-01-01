@@ -153,6 +153,17 @@ func (s *Service) UpdateLocation(ctx context.Context, driverID string, point dom
 		Type: domain.EventDriverLocation, UserID: driverID,
 		Data: map[string]any{"point": point, "is_online": online},
 	})
+
+	// Kabari penumpang trip aktif bahwa driver sedang bergerak (menuju jemput
+	// atau tujuan) agar petanya menampilkan posisi driver yang mendekat.
+	// Dikirim ke kanal pengguna penumpang sehingga tidak bergantung pada
+	// langganan kanal trip dan tidak menggandakan pesan.
+	if trip, tripErr := s.trips.ActiveByDriver(ctx, driverID); tripErr == nil && trip != nil {
+		_ = s.pub.PublishUser(ctx, trip.PassengerID, domain.Event{
+			Type: domain.EventDriverLocation, TripID: trip.ID, UserID: driverID,
+			Data: map[string]any{"driver_id": driverID, "point": point},
+		})
+	}
 	return LocationResult{
 		Accepted:            true,
 		HeartbeatTTLSeconds: int(s.opts.HeartbeatTTL.Seconds()),

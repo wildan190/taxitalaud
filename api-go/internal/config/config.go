@@ -60,6 +60,9 @@ type Config struct {
 	RoutingEnabled bool
 	OSRMBaseURL    string
 
+	// Geocoding alamat berbasis OpenStreetMap Nominatim (gratis, tanpa API key).
+	GeocodeBaseURL string
+
 	DocsEnabled   bool
 	DocsBasicUser string
 	DocsBasicPass string
@@ -159,6 +162,10 @@ func Load() (*Config, error) {
 	// arahkan ke instance sendiri lewat OSRM_BASE_URL bila perlu.
 	cfg.RoutingEnabled = getBool("ROUTING_ENABLED", true)
 	cfg.OSRMBaseURL = getString("OSRM_BASE_URL", "https://router.project-osrm.org")
+
+	// Geocoding alamat Nominatim (gratis). Arahkan ke instance sendiri lewat
+	// GEOCODE_BASE_URL bila perlu.
+	cfg.GeocodeBaseURL = getString("GEOCODE_BASE_URL", "https://nominatim.openstreetmap.org")
 
 	cfg.CORSAllowedOrigins = getStringSlice("CORS_ALLOWED_ORIGINS",
 		[]string{"http://localhost:3000", "http://localhost:8081"})

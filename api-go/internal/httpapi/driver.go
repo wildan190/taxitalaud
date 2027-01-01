@@ -121,6 +121,21 @@ func (s *server) driverReject(w http.ResponseWriter, r *http.Request) {
 	httpx.NoContent(w)
 }
 
+// driverTripHistory mengembalikan riwayat perjalanan yang pernah ditangani driver.
+func (s *server) driverTripHistory(w http.ResponseWriter, r *http.Request) {
+	limit := queryInt(r, "limit", 20, 100)
+	offset := queryInt(r, "offset", 0, 0)
+
+	items, total, err := s.deps.Trips.DriverHistory(r.Context(), authUser(r).ID, limit, offset)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	httpx.JSON(w, r, http.StatusOK, tripPageDTO{
+		Items: toTripDTOs(items), Total: total, Limit: limit, Offset: offset,
+	})
+}
+
 // driverEarnings merekap pendapatan harian driver.
 func (s *server) driverEarnings(w http.ResponseWriter, r *http.Request) {
 	day := time.Now()

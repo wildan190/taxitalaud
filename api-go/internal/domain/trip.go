@@ -74,42 +74,46 @@ func ParseTripStatus(raw string) (TripStatus, error) {
 }
 
 // Trip adalah satu perjalanan penumpang.
+//
+// Tag JSON memakai snake_case karena struct ini juga dikirim mentah melalui
+// WebSocket (domain.Event.Data) dan harus cocok dengan kontrak klien.
 type Trip struct {
-	ID             string
-	PassengerID    string
-	PassengerName  string
-	DriverID       string
-	DriverName     string
-	DriverPhone    string
-	DriverPlate    string
-	Status         TripStatus
-	VehicleType    VehicleType
-	Pickup         GeoPoint
-	PickupAddress  string
-	Dropoff        GeoPoint
-	DropoffAddress string
-	DistanceKM     float64
-	DurationMin    float64
-	FareIDR        int64
-	Quote          Quote
-	PaymentMethod  PaymentMethod
+	ID             string        `json:"id"`
+	PassengerID    string        `json:"passenger_id"`
+	PassengerName  string        `json:"passenger_name"`
+	DriverID       string        `json:"driver_id,omitempty"`
+	DriverName     string        `json:"driver_name,omitempty"`
+	DriverPhone    string        `json:"driver_phone,omitempty"`
+	DriverPlate    string        `json:"driver_plate,omitempty"`
+	Status         TripStatus    `json:"status"`
+	VehicleType    VehicleType   `json:"vehicle_type"`
+	Pickup         GeoPoint      `json:"pickup"`
+	PickupAddress  string        `json:"pickup_address,omitempty"`
+	Dropoff        GeoPoint      `json:"dropoff"`
+	DropoffAddress string        `json:"dropoff_address,omitempty"`
+	DistanceKM     float64       `json:"distance_km"`
+	DurationMin    float64       `json:"duration_min"`
+	FareIDR        int64         `json:"fare_idr"`
+	Quote          Quote         `json:"quote"`
+	PaymentMethod  PaymentMethod `json:"payment_method"`
 	// PaymentOrderID dan PaymentToken adalah jejak transaksi Midtrans Snap
-	// untuk trip ini; PaymentStatus merangkum hasilnya.
-	PaymentOrderID string
-	PaymentToken   string
-	PaymentStatus  PaymentStatus
-	RatingScore    *int
-	RatingComment  string
-	CancelReason   string
-	CancelledBy    string
-	RequestedAt    time.Time
-	AssignedAt     *time.Time
-	ArrivingAt     *time.Time
-	StartedAt      *time.Time
-	CompletedAt    *time.Time
-	CancelledAt    *time.Time
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	// untuk trip ini; PaymentStatus merangkum hasilnya. Dua field pertama
+	// bersifat internal dan tidak pernah dikirim ke klien.
+	PaymentOrderID string        `json:"-"`
+	PaymentToken   string        `json:"-"`
+	PaymentStatus  PaymentStatus `json:"payment_status"`
+	RatingScore    *int          `json:"rating,omitempty"`
+	RatingComment  string        `json:"rating_comment,omitempty"`
+	CancelReason   string        `json:"cancel_reason,omitempty"`
+	CancelledBy    string        `json:"-"`
+	RequestedAt    time.Time     `json:"requested_at"`
+	AssignedAt     *time.Time    `json:"assigned_at"`
+	ArrivingAt     *time.Time    `json:"arriving_at"`
+	StartedAt      *time.Time    `json:"started_at"`
+	CompletedAt    *time.Time    `json:"completed_at"`
+	CancelledAt    *time.Time    `json:"cancelled_at"`
+	CreatedAt      time.Time     `json:"created_at"`
+	UpdatedAt      time.Time     `json:"updated_at"`
 }
 
 // TripEvent mencatat setiap transisi status untuk audit dan replay.

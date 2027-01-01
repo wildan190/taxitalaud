@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.LinearProgressIndicator
@@ -43,7 +44,7 @@ fun PassengerScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pickerTarget by remember { mutableStateOf<PickerTarget?>(null) }
-    var manualTarget by remember { mutableStateOf<PickerTarget?>(null) }
+    var mapTarget by remember { mutableStateOf<PickerTarget?>(null) }
 
     // Membuka halaman pembayaran Midtrans saat intent berhasil diminta.
     LaunchedEffect(state.paymentRedirectUrl) {
@@ -72,6 +73,8 @@ fun PassengerScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(padding)
+                // Naikkan konten agar field input tidak tertutup keyboard.
+                .imePadding()
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -94,6 +97,8 @@ fun PassengerScreen(
                     PassengerActiveTripCard(
                         trip = activeTrip,
                         route = state.route,
+                        driverPoint = state.driverPoint,
+                        pickupRoute = state.pickupRoute,
                         paying = state.paymentInProgress,
                         onPay = viewModel::payWithMidtrans,
                         onCancel = { viewModel.cancelActiveTrip() },
@@ -105,6 +110,7 @@ fun PassengerScreen(
                         state = state,
                         onPickPickup = { pickerTarget = PickerTarget.PICKUP },
                         onPickDropoff = { pickerTarget = PickerTarget.DROPOFF },
+                        onDropoffDetail = viewModel::setDropoffDetail,
                         onUseMyLocation = viewModel::useMyLocationAsPickup,
                         onVehicleType = viewModel::setVehicleType,
                         onPaymentMethod = viewModel::setPaymentMethod,
@@ -148,22 +154,28 @@ fun PassengerScreen(
                 if (target == PickerTarget.PICKUP) viewModel.selectPickup(poi) else viewModel.selectDropoff(poi)
                 pickerTarget = null
             },
-            onManual = {
-                manualTarget = target
+            onPickOnMap = {
+                mapTarget = target
                 pickerTarget = null
             },
             onDismiss = { pickerTarget = null },
         )
     }
 
-    manualTarget?.let { target ->
-        ManualCoordinateDialog(
-            title = if (target == PickerTarget.PICKUP) "Koordinat jemput" else "Koordinat tujuan",
-            onConfirm = { lat, lng ->
-                if (target == PickerTarget.PICKUP) viewModel.setPickupManual(lat, lng) else viewModel.setDropoffManual(lat, lng)
-                manualTarget = null
+    mapTarget?.let { target ->
+        val isPickup = target == PickerTarget.PICKUP
+        MapPinPickerScreen(
+            title = if (isPickup) "Pilih titik jemput" else "Pilih titik tujuan",
+            confirmLabel = if (isPickup) "Jemput di sini" else "Pilih titik ini",
+            initial = if (isPickup) state.pickup else state.dropoff,
+            initialAddress = if (isPickup) state.pickupLabel else state.dropoffLabel,
+            onBack = { mapTarget = null },
+            onSearch = viewModel::searchAddress,
+            onReverse = viewModel::reverseAddress,
+            onConfirm = { point, address ->
+                if (isPickup) viewModel.setPickup(point, address) else viewModel.setDropoff(point, address)
+                mapTarget = null
             },
-            onDismiss = { manualTarget = null },
         )
     }
 

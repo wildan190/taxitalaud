@@ -5,10 +5,12 @@ import com.jetamp.taxitalaud.data.model.AnnouncementPage
 import com.jetamp.taxitalaud.data.model.CreateTripRequest
 import com.jetamp.taxitalaud.data.model.EstimateResponse
 import com.jetamp.taxitalaud.data.model.Geofence
+import com.jetamp.taxitalaud.data.model.GeoPoint
 import com.jetamp.taxitalaud.data.model.Poi
 import com.jetamp.taxitalaud.data.model.PoiPage
 import com.jetamp.taxitalaud.data.model.Quote
 import com.jetamp.taxitalaud.data.model.RatingResponse
+import com.jetamp.taxitalaud.data.model.RouteResponse
 import com.jetamp.taxitalaud.data.model.Trip
 import com.jetamp.taxitalaud.data.model.TripPage
 import com.jetamp.taxitalaud.data.model.TripResponse
@@ -17,6 +19,7 @@ import com.jetamp.taxitalaud.data.remote.ApiException
 import com.jetamp.taxitalaud.data.repo.TalaudRepository
 import com.jetamp.taxitalaud.platform.LocationProvider
 import com.jetamp.taxitalaud.realtime.RealtimeClient
+import com.jetamp.taxitalaud.realtime.driverLocationOrNull
 import com.jetamp.taxitalaud.realtime.tripOrNull
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -26,6 +29,7 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -202,5 +206,73 @@ class PassengerViewModelTest {
         assertNotNull(trip)
         assertEquals("t1", trip?.id)
         assertEquals("IN_PROGRESS", trip?.status)
+    }
+
+    @Test
+    fun `tripOrNull mengabaikan payload tawaran yang bukan trip`() {
+        // Payload tawaran (Offer) memakai skema berbeda; jangan ditafsirkan
+        // sebagai trip agar driver tidak menampilkan trip yang belum diterima.
+        val raw = """
+            {"type":"trip.offer","trip_id":"t1","data":
+            {"trip_id":"t1","driver_id":"d1","vehicle_type":"TAXI",
+            "pickup":{"lat":4.0,"lng":126.6},"dropoff":{"lat":4.1,"lng":126.7},
+            "fare_idr":57800,"passenger_name":"Penumpang Contoh"}}
+        """.trimIndent()
+        val message = json.decodeFromString(WsMessage.serializer(), raw)
+
+        assertNull(message.tripOrNull(json))
+    }
+
+    @Test
+    fun `penumpang diberi tahu saat driver sudah didapat`() {
+        stubRegion()
+        val viewModel = newViewModel()
+        // Penumpang menunggu: trip masih REQUESTED tanpa driver.
+        viewModel.applyTripUpdate(Trip(id = "t1", status = "REQUESTED", vehicleType = "TAXI"))
+
+        // Driver menerima order: status DRIVER_ASSIGNED dengan nama driver terisi.
+        viewModel.applyTripUpdate(
+            Trip(id = "t1", status = "DRIVER_ASSIGNED", vehicleType = "TAXI", driverName = "Budi"),
+        )
+
+        assertEquals("DRIVER_ASSIGNED", viewModel.state.value.activeTrip?.status)
+        assertTrue(viewModel.state.value.info?.contains("Budi") == true)
+    }
+
+    @Test
+    fun `driverLocationOrNull mengekstrak titik lokasi driver`() {
+        val raw = """
+            {"type":"driver.location","trip_id":"t1","data":
+            {"driver_id":"d1","point":{"lat":4.0123,"lng":126.6543}}}
+        """.trimIndent()
+        val message = json.decodeFromString(WsMessage.serializer(), raw)
+
+        val point = message.driverLocationOrNull(json)
+
+        assertNotNull(point)
+        assertEquals(4.0123, point?.lat ?: 0.0, 0.0001)
+        assertEquals(126.6543, point?.lng ?: 0.0, 0.0001)
+    }
+
+    @Test
+    fun `onDriverLocation memperbarui posisi dan rute penjemputan driver`() {
+        stubRegion()
+        coEvery { repo.geoRoute(any(), any()) } returns RouteResponse(
+            distanceKm = 1.2,
+            durationMin = 4.0,
+            geometry = listOf(listOf(4.0, 126.6), listOf(4.01, 126.61)),
+        )
+        val viewModel = newViewModel()
+        viewModel.applyTripUpdate(
+            Trip(
+                id = "t1", status = "DRIVER_ARRIVING", vehicleType = "TAXI",
+                driverName = "Budi", pickup = GeoPoint(4.01, 126.61),
+            ),
+        )
+
+        viewModel.onDriverLocation("t1", GeoPoint(4.0, 126.6))
+
+        assertEquals(4.0, viewModel.state.value.driverPoint?.lat ?: 0.0, 0.0001)
+        assertEquals(2, viewModel.state.value.pickupRoute.size)
     }
 }
