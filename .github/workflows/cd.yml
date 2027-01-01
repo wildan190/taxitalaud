@@ -3,18 +3,26 @@ name: CD
 # ---------------------------------------------------------------------------
 # CD: build image Docker DI GitHub Actions, lalu publikasikan ke GHCR.
 #
-# Deploy ke server tetap manual (lihat docs/runbook-deploy.md bagian 6) — server
-# cukup menarik image yang sudah dibangun di sini:
+# Semua build berat (go build / nuxt build) terjadi di runner GitHub — bukan di
+# server. Coolify cukup menarik image hasilnya, sehingga CPU server tetap ringan
+# (lihat infra/compose/docker-compose.coolify.yml).
+#
+# Pemicu:
+#   - push ke `main`  → tag `latest`, `main`, dan `sha-<pendek>` (untuk Coolify)
+#   - tag versi `v*`  → tag semver (`1.2.0`, `1.2`) + `latest`
+#   - manual lewat tab Actions (workflow_dispatch)
+#
+# Deploy: server/Coolify menarik image lalu restart (tanpa build):
 #   docker compose --env-file .env -f infra/compose/docker-compose.prod.yml pull
 #   docker compose --env-file .env -f infra/compose/docker-compose.prod.yml up -d
-#
-# Dipicu hanya saat tag versi didorong (mis. `git tag v1.0.0 && git push --tags`)
-# agar rilis terkontrol; CI biasa tetap berjalan pada setiap push/PR.
 # ---------------------------------------------------------------------------
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
+  workflow_dispatch:
 
 # Jangan batalkan build rilis yang sedang berjalan.
 concurrency:
@@ -62,6 +70,8 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest
+            type=ref,event=branch
+            type=sha,format=short
 
       - name: Build & push
         uses: docker/build-push-action@v6
@@ -115,6 +125,8 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest
+            type=ref,event=branch
+            type=sha,format=short
 
       - name: Build & push
         uses: docker/build-push-action@v6
@@ -137,3 +149,24 @@ jobs:
             echo "${{ steps.meta.outputs.tags }}"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------
+  # Minta Coolify menarik image terbaru lalu restart (tanpa build di server).
+  # Lewati otomatis bila secret belum diisi. Lihat runbook §13.
+  #   - secrets.COOLIFY_DEPLOY_WEBHOOK : URL "Deploy Webhook" resource Coolify
+  #   - secrets.COOLIFY_TOKEN          : API token Coolify (izin deploy)
+  # ---------------------------------------------------------------------------
+  notify-coolify:
+    name: Picu redeploy Coolify (pull image)
+    runs-on: ubuntu-latest
+    needs: [image-api, image-admin]
+    env:
+      COOLIFY_DEPLOY_WEBHOOK: ${{ secrets.COOLIFY_DEPLOY_WEBHOOK }}
+      COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+    steps:
+      - name: Panggil deploy webhook Coolify
+        if: ${{ env.COOLIFY_DEPLOY_WEBHOOK != '' }}
+        run: |
+          curl -fsS -X GET "$COOLIFY_DEPLOY_WEBHOOK" \
+            -H "Authorization: Bearer $COOLIFY_TOKEN"
+          echo "Redeploy Coolify dipicu."

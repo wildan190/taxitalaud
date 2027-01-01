@@ -305,7 +305,8 @@ cd admin-taxitalaud && pnpm test:e2e tests/e2e/access.spec.ts
 `.github/workflows/cd.yml` **membangun image di GitHub Actions** lalu
 mempublikasikannya ke GitHub Container Registry (GHCR).
 
-- **Pemicu:** hanya saat tag versi didorong.
+- **Pemicu:** push ke `main` (tag `latest`, `main`, `sha-<pendek>`) atau tag
+  versi (tag semver + `latest`). Dapat juga dijalankan manual dari tab Actions.
 
   ```bash
   git tag v1.0.0
@@ -313,9 +314,104 @@ mempublikasikannya ke GitHub Container Registry (GHCR).
   ```
 
 - **Hasil:** `ghcr.io/<owner>/<repo>/api` dan `ghcr.io/<owner>/<repo>/admin`
-  dengan tag `1.0.0`, `1.0`, dan `latest` (`<owner>/<repo>` = nama repositori,
-  ikut huruf kecil).
-- **Deploy:** tidak otomatis — server menarik image tersebut secara manual
-  (bagian 6.1) agar rilis tetap terkendali.
+  (`<owner>/<repo>` = nama repositori, ikut huruf kecil).
+  - Dari push `main`: tag `latest`, `main`, `sha-<pendek>`.
+  - Dari tag versi: tag `1.0.0`, `1.0`, dan `latest`.
+- **Deploy:** server menarik image tersebut (bagian 6.1), atau Coolify menariknya
+  otomatis (bagian 13).
 - Otentikasi memakai `GITHUB_TOKEN` bawaan Actions; tidak ada secret tambahan
   yang perlu disiapkan untuk mem-push.
+
+---
+
+## 13. Deploy di Coolify (hemat CPU)
+
+Coolify dapat dipakai sebagai platform deploy, tetapi **jangan biarkan Coolify
+membangun image** — `go build` dan terutama `nuxt build` sangat rakus CPU/RAM
+dan akan membebani server. Strategi yang dipakai: **image dibangun di GitHub
+Actions, Coolify hanya menarik lalu menjalankan**.
+
+Berkas khusus Coolify: `infra/compose/docker-compose.coolify.yml`. Perbedaan
+dengan `docker-compose.prod.yml`:
+
+- tanpa `build:` — semua service memakai `image:` (Coolify hanya `pull`);
+- tanpa service `caddy` — TLS + reverse proxy ditangani Traefik milik Coolify;
+- tanpa `env_file` — variabel disuntik Coolify dari UI.
+
+### 13.1 Prasyarat
+
+- Image `api` dan `admin` tersedia di GHCR. `.github/workflows/cd.yml` otomatis
+  membangun & mem-push-nya pada push ke `main` dan pada tag versi `v*` (bagian 12).
+- Server Coolify dapat membaca paket GHCR:
+  - **Publik:** biarkan paket GHCR publik; atau
+  - **Privat:** buat classic PAT ber-scope `read:packages`, lalu sekali di server:
+    `echo "$GHCR_PAT" | docker login ghcr.io -u <user> --password-stdin`.
+
+### 13.2 Membuat resource
+
+1. **+ New Resource → Docker Compose**, sumber repositori Git ini (branch `main`).
+2. **Base Directory**: `/`
+3. **Docker Compose Location**: `/infra/compose/docker-compose.coolify.yml`
+4. Build Pack: **Docker Compose**
+5. Deploy — Coolify hanya menarik image (tidak ada build).
+
+> **Penting:** jangan memilih **Application** dengan build pack **Dockerfile**,
+> **Nixpacks**, atau **Railpack** — ketiganya membangun image di server Coolify
+> (berat). File compose ini sengaja hanya memakai `image:` tanpa `build:` sehingga
+> Coolify tidak mungkin membangun apa pun; semua build terjadi di GitHub Actions.
+
+> Stack ini **tidak** memakai database terkelola Coolify karena Talaud butuh
+> ekstensi **PostGIS**; service `db` memakai image `postgis/postgis`.
+
+### 13.3 Variabel lingkungan
+
+Isi di **Environment Variables** resource tersebut:
+
+| Variabel | Wajib | Keterangan |
+| --- | --- | --- |
+| `API_IMAGE` | ya | mis. `ghcr.io/<owner>/<repo>/api:latest` |
+| `ADMIN_IMAGE` | ya | mis. `ghcr.io/<owner>/<repo>/admin:latest` |
+| `JWT_SECRET` | ya | `openssl rand -hex 32` |
+| `POSTGRES_DB` | tidak | nama basis data (default `talaud`) |
+| `CORS_ALLOWED_ORIGINS` | tidak | default: URL admin dari Coolify |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | tidak | bootstrap akun admin pertama |
+| `MIDTRANS_*` | tidak | kredensial Midtrans cadangan |
+
+`SERVICE_USER_POSTGRES`, `SERVICE_PASSWORD_POSTGRES`, `SERVICE_URL_API_8080`,
+dan `SERVICE_URL_ADMIN_3000` **dibuat otomatis oleh Coolify** (kredensial acak
+dan domain) — jangan diisi manual di `.env` mana pun.
+
+### 13.4 Domain
+
+Variabel `SERVICE_URL_API_8080` dan `SERVICE_URL_ADMIN_3000` membuat Coolify
+menyiapkan routing Traefik otomatis. Setel domainnya (mis.
+`api.taxi-talaud.example.com` dan `admin.taxi-talaud.example.com`) dan arahkan
+DNS keduanya ke server Coolify. Tidak perlu Caddy.
+
+### 13.5 Auto-deploy setelah rilis
+
+Agar setiap push ke `main` ter-deploy otomatis tanpa build di server, tambahkan
+dua **GitHub Actions secrets**:
+
+- `COOLIFY_DEPLOY_WEBHOOK` — URL "Deploy Webhook" resource Coolify
+  (Coolify → resource → Webhooks).
+- `COOLIFY_TOKEN` — API token Coolify (Keys & Tokens) dengan izin deploy.
+
+Job `notify-coolify` pada `cd.yml` memanggil webhook itu setelah image selesai
+di-push; Coolify melakukan `pull` + restart saja. Bila secret belum diisi,
+langkah ini dilewati otomatis (tidak menggagalkan workflow).
+
+### 13.6 Kenapa hemat CPU
+
+- Tidak ada langkah build di Coolify: `go build`/`nuxt build` berjalan di runner
+  GitHub, bukan di server.
+- `db`, `redis`, `api`, `admin` memakai image jadi — Coolify hanya `pull`.
+- Batas CPU/memori tiap service disetel di compose (`deploy.resources.limits`).
+- Log dibatasi (`max-size`/`max-file`) agar disk tidak penuh.
+- Tidak menjalankan Caddy tambahan — Traefik Coolify yang sudah ada dipakai ulang.
+
+### 13.7 Migrasi & data
+
+- Migrasi basis data tetap otomatis dijalankan container `api` saat startup
+  (idempoten), sama seperti mode Caddy (bagian 4).
+- Volume `pgdata` dan `redisdata` dikelola Coolify dan bertahan antar-deploy.

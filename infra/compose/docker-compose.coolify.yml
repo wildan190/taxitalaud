@@ -1,0 +1,158 @@
+# docker-compose.coolify.yml
+# Stack Taxi Talaud untuk Coolify — dirancang agar Coolify TIDAK membangun
+# image apa pun (tanpa `build:`), sehingga CPU server tetap ringan.
+#
+# Semua service memakai `image:` yang sudah dibangun di GitHub Actions (cd.yml)
+# lalu ditarik dari GHCR. Coolify hanya: docker compose pull + up -d.
+#
+# Cara pakai di Coolify:
+#   + New Resource > Docker Compose
+#     Base Directory           : /
+#     Docker Compose Location  : /infra/compose/docker-compose.coolify.yml
+#     Build Pack               : Docker Compose
+#   Lalu isi Environment Variables (lihat docs/runbook-deploy.md §13).
+#
+# Perbedaan dengan docker-compose.prod.yml:
+#   1. Tidak ada service `caddy` — TLS + reverse proxy ditangani Traefik milik
+#      Coolify (routing otomatis lewat variabel SERVICE_URL_*).
+#   2. Tidak ada `env_file: ../../.env` — variabel disuntik Coolify.
+#   3. Tidak mempublikasikan port ke host; Coolify membuat jaringan internal
+#      sendiri sehingga service saling mengenal lewat nama service.
+
+name: talaud-coolify
+
+# Log dibatasi agar disk tidak penuh (Coolify juga menampilkan log sendiri).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      # Kredensial dibuat & disimpan Coolify (panjang, acak, tetap antar-deploy).
+      - POSTGRES_USER=${SERVICE_USER_POSTGRES}
+      - POSTGRES_PASSWORD=${SERVICE_PASSWORD_POSTGRES}
+      - POSTGRES_DB=${POSTGRES_DB:-talaud}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SERVICE_USER_POSTGRES} -d ${POSTGRES_DB:-talaud}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1g
+        reservations:
+          memory: 256m
+    logging: *default-logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 384m
+        reservations:
+          memory: 64m
+    logging: *default-logging
+
+  api:
+    # Gambar dibangun di GitHub Actions lalu dipublikasikan ke GHCR — Coolify
+    # hanya menariknya (tidak ada build di server). Contoh nilai:
+    #   ghcr.io/<owner>/<repo>/api:latest
+    image: ${API_IMAGE:?}
+    restart: unless-stopped
+    stop_grace_period: 20s
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      # Baris ini meminta Coolify membuat domain + routing Traefik ke port 8080
+      # container `api`. Ubah domainnya lewat menu Domains/Environment Variables.
+      - SERVICE_URL_API_8080
+      - APP_ENV=production
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      # Wajib: kunci acak. Buat: openssl rand -hex 32
+      - JWT_SECRET=${JWT_SECRET:?}
+      # DSN dirakit dari kredensial Postgres yang sama dengan service `db`.
+      - DB_DSN=postgres://${SERVICE_USER_POSTGRES}:${SERVICE_PASSWORD_POSTGRES}@db:5432/${POSTGRES_DB:-talaud}?sslmode=disable
+      - REDIS_ADDR=redis:6379
+      # Izinkan panel admin memanggil API (default: URL admin dari Coolify).
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-${SERVICE_URL_ADMIN_3000}}
+      - RATE_LIMIT_PER_MINUTE=${RATE_LIMIT_PER_MINUTE:-240}
+      - AUTH_RATE_LIMIT_PER_MINUTE=${AUTH_RATE_LIMIT_PER_MINUTE:-10}
+      - DOCS_ENABLED=${DOCS_ENABLED:-false}
+      - DOCS_BASIC_USER=${DOCS_BASIC_USER:-}
+      - DOCS_BASIC_PASS=${DOCS_BASIC_PASS:-}
+      - MIDTRANS_SERVER_KEY=${MIDTRANS_SERVER_KEY:-}
+      - MIDTRANS_CLIENT_KEY=${MIDTRANS_CLIENT_KEY:-}
+      - MIDTRANS_IS_PRODUCTION=${MIDTRANS_IS_PRODUCTION:-false}
+      # Bootstrap akun ADMIN pertama (opsional, idempoten).
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      - ADMIN_PHONE=${ADMIN_PHONE:-}
+      - ADMIN_NAME=${ADMIN_NAME:-Administrator}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 512m
+        reservations:
+          memory: 128m
+    logging: *default-logging
+
+  admin:
+    image: ${ADMIN_IMAGE:?}
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      # Domain publik panel admin (dibuat Coolify).
+      - SERVICE_URL_ADMIN_3000
+      # Panel memanggil API lewat domain publik API di atas.
+      - NUXT_PUBLIC_API_BASE=${SERVICE_URL_API_8080}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512m
+        reservations:
+          memory: 128m
+    logging: *default-logging
+
+volumes:
+  pgdata:
+  redisdata:
