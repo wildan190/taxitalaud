@@ -13,3 +13,7 @@
 .externalNativeBuild
 .cxx
 local.properties
+# Keystore rilis: jangan pernah di-commit. Di CI ditulis dari secret.
+*.jks
+*.keystore
+release-keystore.jks

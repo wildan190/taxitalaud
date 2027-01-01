@@ -393,9 +393,15 @@ Variabel **dibuat otomatis oleh Coolify** (jangan diisi manual):
 ### 13.4 Domain
 
 Variabel `SERVICE_URL_API_8080` dan `SERVICE_URL_ADMIN_3000` membuat Coolify
-menyiapkan routing Traefik otomatis. Setel domainnya (mis.
-`api.taxi-talaud.example.com` dan `admin.taxi-talaud.example.com`) dan arahkan
-DNS keduanya ke server Coolify. Tidak perlu Caddy.
+menyiapkan routing Traefik otomatis. Setel domainnya di resource (menu Domains)
+dan arahkan DNS-nya ke server Coolify. Tidak perlu Caddy.
+
+- **API (produksi):** `api-taxitalaud.phoenixtech.web.id` — port internal `8080`.
+  Domain ini harus **sama** dengan basis URL aplikasi mobile versi rilis
+  (`API_BASE_URL` di `client/app/build.gradle.kts`, default
+  `https://api-taxitalaud.phoenixtech.web.id/`).
+- **Admin:** domain pilihan Anda, mis. `admin-taxitalaud.phoenixtech.web.id` —
+  port internal `3000`.
 
 ### 13.5 Auto-deploy setelah rilis
 
@@ -424,3 +430,69 @@ langkah ini dilewati otomatis (tidak menggagalkan workflow).
 - Migrasi basis data tetap otomatis dijalankan container `api` saat startup
   (idempoten), sama seperti mode Caddy (bagian 4).
 - Volume `pgdata` dan `redisdata` dikelola Coolify dan bertahan antar-deploy.
+
+---
+
+## 14. Rilis aplikasi Android (APK per ABI)
+
+APK rilis dibangun **di GitHub Actions** (bukan di mesin lokal/server),
+ditandatangani keystore rilis, lalu dipecah **per ABI** menjadi tiga berkas:
+`arm64-v8a`, `armeabi-v7a`, dan `x86_64` (tanpa APK universal).
+
+- **Konfigurasi build:** `client/app/build.gradle.kts`
+  - `signingConfigs.release` diaktifkan otomatis bila keempat variabel
+    lingkungan keystore tersedia; bila tidak, APK dibangun tanpa tanda tangan;
+  - `splits.abi` yang memecah APK per ABI.
+- **Workflow:** `.github/workflows/android-release.yml`
+
+### 14.1 Membuat keystore rilis (sekali saja)
+
+```bash
+keytool -genkeypair -v \
+  -keystore release-keystore.jks \
+  -alias taxitalaud \
+  -keyalg RSA -keysize 2048 -validity 10000 \
+  -storepass '<PASSWORD_KEYSTORE>' -keypass '<PASSWORD_KEY>'
+```
+
+Simpan berkas `.jks` dan password-nya di tempat aman. **Jangan** di-commit —
+`client/.gitignore` sudah mengecualikan `*.jks`/`*.keystore`. Kehilangan
+keystore membuat aplikasi tidak bisa diperbarui di Play Store.
+
+### 14.2 Mengisi secret GitHub
+
+Settings → Secrets and variables → Actions → **New repository secret**:
+
+| Secret | Isi |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 release-keystore.jks` (macOS: `base64 -i release-keystore.jks \| tr -d '\n'`) |
+| `ANDROID_KEYSTORE_PASSWORD` | password keystore |
+| `ANDROID_KEY_ALIAS` | alias kunci, mis. `taxitalaud` |
+| `ANDROID_KEY_PASSWORD` | password kunci |
+
+### 14.3 Menjalankan rilis
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Workflow menjalankan `:app:assembleRelease`, mengunggah APK per ABI sebagai
+artefak, dan — khusus push tag — melampirkan berkas ke **GitHub Release**:
+
+- `app-arm64-v8a-release.apk` — mayoritas perangkat modern
+- `app-armeabi-v7a-release.apk` — perangkat 32-bit
+- `app-x86_64-release.apk` — emulator
+
+Build manual tanpa membuat Release: tab Actions → *Release Android (per ABI)* →
+**Run workflow**.
+
+### 14.4 Versi & basis URL
+
+- `versionCode`/`versionName` ada di `client/app/build.gradle.kts`
+  (`defaultConfig`) — **naikkan `versionCode` setiap rilis**.
+- APK rilis menunjuk ke `https://api-taxitalaud.phoenixtech.web.id/`
+  (`BuildConfig.API_BASE_URL`) dan dapat ditimpa saat build:
+  `./gradlew :app:assembleRelease -PapiBaseUrl=https://alamat-lain/`.
+- Bila secret keystore belum diisi, workflow tetap berjalan tetapi APK
+  **tanpa tanda tangan** (hanya untuk uji coba, jangan dibagikan).

@@ -4,6 +4,21 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Kredensial keystore rilis dibaca dari variabel lingkungan (diisi GitHub
+// Actions dari secrets). Bila salah satu kosong — mis. saat build lokal —
+// APK rilis tetap dibangun tanpa tanda tangan supaya `assembleRelease` tidak
+// gagal hanya karena keystore belum tersedia.
+val releaseKeystoreFile = System.getenv("ANDROID_KEYSTORE_FILE")
+val releaseKeystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseKeystoreFile,
+    releaseKeystorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword,
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.jetamp.taxitalaud"
     compileSdk {
@@ -18,17 +33,52 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
 
-        // Basis URL API. Bawaan menunjuk ke host dari emulator Android
-        // (10.0.2.2 = localhost host). Untuk perangkat fisik, lewati opsi Gradle:
-        //   ./gradlew installDebug -PapiBaseUrl=http://127.0.0.1:8080/
-        // dipakai bersama `adb reverse tcp:8080 tcp:8080`, atau isi alamat LAN host.
-        val apiBaseUrl = (project.findProperty("apiBaseUrl") as String?) ?: "http://10.0.2.2:8080/"
-        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+    // Tanda tangan rilis hanya dibuat bila keystore tersedia (lihat variabel di
+    // atas). Di GitHub Actions keystore ditulis dari secret sebelum build.
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseKeystoreFile!!)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
+    // APK dipecah per ABI supaya ukuran unduhan lebih kecil (satu APK per
+    // arsitektur, tanpa APK universal). Rilis per ABI dihasilkan oleh
+    // .github/workflows/android-release.yml.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
+        }
     }
 
     buildTypes {
+        // Basis URL API diisi per tipe build dan bisa ditimpa lewat opsi Gradle:
+        //   ./gradlew installDebug -PapiBaseUrl=http://192.168.1.10:8080/
+        debug {
+            // Bawaan menunjuk ke host dari emulator Android (10.0.2.2 = localhost
+            // host). Untuk perangkat fisik, lewati opsi Gradle:
+            //   ./gradlew installDebug -PapiBaseUrl=http://127.0.0.1:8080/
+            // dipakai bersama `adb reverse tcp:8080 tcp:8080`, atau isi alamat LAN host.
+            val apiBaseUrl = (project.findProperty("apiBaseUrl") as String?) ?: "http://10.0.2.2:8080/"
+            buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        }
         release {
+            // Produksi: API yang di-deploy via Coolify (HTTPS).
+            val apiBaseUrl =
+                (project.findProperty("apiBaseUrl") as String?) ?: "https://api-taxitalaud.phoenixtech.web.id/"
+            buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                 enable = true
                 // Sertakan kode aplikasi agar ikut di-shrink & obfuscate R8,
