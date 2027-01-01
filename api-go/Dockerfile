@@ -36,11 +36,16 @@ COPY . .
 EXPOSE 8080
 
 # air dijalankan dengan override CLI agar tidak perlu file .air.toml.
+# `poll` diaktifkan karena event filesystem dari bind mount host (macOS/Windows)
+# tidak selalu diteruskan ke container; tanpa polling perubahan kode tidak
+# terdeteksi sehingga container terus memakai build lama.
 CMD ["air", \
      "--build.cmd", "go build -o /tmp/air-bin ./cmd/server", \
      "--build.bin", "/tmp/air-bin", \
      "--build.include_ext", "go,mod,sum,sql,tmpl", \
-     "--build.exclude_dir", "tmp,vendor,bin,docs"]
+     "--build.exclude_dir", "tmp,vendor,bin,docs", \
+     "--build.poll", "true", \
+     "--build.poll_interval", "1s"]
 
 # ---------------------------------------------------------------------------
 # Stage: prod — image runtime ramping, berjalan sebagai non-root.

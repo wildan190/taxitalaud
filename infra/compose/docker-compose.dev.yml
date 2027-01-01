@@ -68,6 +68,11 @@ services:
       REDIS_ADDR: redis:6379
     ports:
       - "8080:8080"
+    volumes:
+      # Bind mount kode API agar `air` memuat perubahan dari host secara langsung.
+      # Tanpa ini container memakai salinan hasil `COPY` saat build sehingga rute
+      # atau endpoint baru tidak pernah muncul sampai image dibangun ulang.
+      - ../../api-go:/src
     networks:
       - talaud
 
