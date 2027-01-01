@@ -1,6 +1,10 @@
 <script setup lang="ts">
 /**
  * Bilah navigasi samping admin.
+ *
+ * Sidebar dipatok (`sticky`) setinggi viewport agar tidak ikut tergulir saat
+ * konten halaman digulir; daftar menunya tetap dapat digulir sendiri bila
+ * melebihi tinggi layar.
  */
 const auth = useAuth()
 const router = useRouter()
@@ -28,7 +32,7 @@ async function handleLogout() {
 </script>
 
 <template>
-  <aside class="hidden lg:flex w-64 shrink-0 flex-col border-r border-default bg-elevated/30">
+  <aside class="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-default bg-elevated/30 lg:flex">
     <div class="flex items-center gap-2 px-4 h-16 border-b border-default">
       <UIcon
         name="i-lucide-car-taxi-front"
