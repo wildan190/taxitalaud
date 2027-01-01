@@ -8,8 +8,8 @@ name: CD
 # (lihat infra/compose/docker-compose.coolify.yml).
 #
 # Pemicu:
-#   - push ke `main`  → tag `latest`, `main`, dan `sha-<pendek>` (untuk Coolify)
-#   - tag versi `v*`  → tag semver (`1.2.0`, `1.2`) + `latest`
+#   - push ke `master` → tag `latest`, `master`, dan `sha-<pendek>` (untuk Coolify)
+#   - tag versi `v*`   → tag semver (`1.2.0`, `1.2`) + `latest`
 #   - manual lewat tab Actions (workflow_dispatch)
 #
 # Deploy: server/Coolify menarik image lalu restart (tanpa build):
@@ -19,7 +19,7 @@ name: CD
 on:
   push:
     branches:
-      - main
+      - master
     tags:
       - 'v*'
   workflow_dispatch:

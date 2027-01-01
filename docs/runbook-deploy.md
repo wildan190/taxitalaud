@@ -277,7 +277,7 @@ Volume persisten: `pgdata`, `redisdata`, `caddydata` (sertifikat TLS).
 
 ## 11. Integrasi Berkelanjutan (CI)
 
-`.github/workflows/ci.yml` berjalan pada setiap push ke `main` dan pull request
+`.github/workflows/ci.yml` berjalan pada setiap push ke `master` dan pull request
 (job berat emulator hanya pada `workflow_dispatch`/`schedule`):
 
 | Job | Isi |
@@ -305,7 +305,7 @@ cd admin-taxitalaud && pnpm test:e2e tests/e2e/access.spec.ts
 `.github/workflows/cd.yml` **membangun image di GitHub Actions** lalu
 mempublikasikannya ke GitHub Container Registry (GHCR).
 
-- **Pemicu:** push ke `main` (tag `latest`, `main`, `sha-<pendek>`) atau tag
+- **Pemicu:** push ke `master` (tag `latest`, `master`, `sha-<pendek>`) atau tag
   versi (tag semver + `latest`). Dapat juga dijalankan manual dari tab Actions.
 
   ```bash
@@ -315,7 +315,7 @@ mempublikasikannya ke GitHub Container Registry (GHCR).
 
 - **Hasil:** `ghcr.io/<owner>/<repo>/api` dan `ghcr.io/<owner>/<repo>/admin`
   (`<owner>/<repo>` = nama repositori, ikut huruf kecil).
-  - Dari push `main`: tag `latest`, `main`, `sha-<pendek>`.
+  - Dari push `master`: tag `latest`, `master`, `sha-<pendek>`.
   - Dari tag versi: tag `1.0.0`, `1.0`, dan `latest`.
 - **Deploy:** server menarik image tersebut (bagian 6.1), atau Coolify menariknya
   otomatis (bagian 13).
@@ -341,7 +341,7 @@ dengan `docker-compose.prod.yml`:
 ### 13.1 Prasyarat
 
 - Image `api` dan `admin` tersedia di GHCR. `.github/workflows/cd.yml` otomatis
-  membangun & mem-push-nya pada push ke `main` dan pada tag versi `v*` (bagian 12).
+  membangun & mem-push-nya pada push ke `master` dan pada tag versi `v*` (bagian 12).
 - Server Coolify dapat membaca paket GHCR:
   - **Publik:** biarkan paket GHCR publik; atau
   - **Privat:** buat classic PAT ber-scope `read:packages`, lalu sekali di server:
@@ -349,7 +349,8 @@ dengan `docker-compose.prod.yml`:
 
 ### 13.2 Membuat resource
 
-1. **+ New Resource → Docker Compose**, sumber repositori Git ini (branch `main`).
+1. **+ New Resource → Docker Compose**, sumber repositori Git ini
+   (branch `master`).
 2. **Base Directory**: `/`
 3. **Docker Compose Location**: `/infra/compose/docker-compose.coolify.yml`
 4. Build Pack: **Docker Compose**
@@ -390,7 +391,7 @@ DNS keduanya ke server Coolify. Tidak perlu Caddy.
 
 ### 13.5 Auto-deploy setelah rilis
 
-Agar setiap push ke `main` ter-deploy otomatis tanpa build di server, tambahkan
+Agar setiap push ke `master` ter-deploy otomatis tanpa build di server, tambahkan
 dua **GitHub Actions secrets**:
 
 - `COOLIFY_DEPLOY_WEBHOOK` — URL "Deploy Webhook" resource Coolify
