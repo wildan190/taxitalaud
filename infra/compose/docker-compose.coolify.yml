@@ -77,9 +77,9 @@ services:
 
   api:
     # Gambar dibangun di GitHub Actions lalu dipublikasikan ke GHCR — Coolify
-    # hanya menariknya (tidak ada build di server). Contoh nilai:
-    #   ghcr.io/<owner>/<repo>/api:latest
-    image: ${API_IMAGE:?}
+    # hanya menariknya (tidak ada build di server). Default menunjuk ke repo ini;
+    # bisa ditimpa lewat env API_IMAGE bila perlu pin tag/digest lain.
+    image: ${API_IMAGE:-ghcr.io/wildan190/taxitalaud/api:latest}
     restart: unless-stopped
     stop_grace_period: 20s
     depends_on:
@@ -93,8 +93,9 @@ services:
       - SERVICE_URL_API_8080
       - APP_ENV=production
       - LOG_LEVEL=${LOG_LEVEL:-info}
-      # Wajib: kunci acak. Buat: openssl rand -hex 32
-      - JWT_SECRET=${JWT_SECRET:?}
+      # Kunci JWT: otomatis dibuat & disimpan Coolify (64 hex). Bisa ditimpa
+      # dengan menyetel JWT_SECRET di Environment Variables.
+      - JWT_SECRET=${JWT_SECRET:-${SERVICE_HEX_64_JWT}}
       # DSN dirakit dari kredensial Postgres yang sama dengan service `db`.
       - DB_DSN=postgres://${SERVICE_USER_POSTGRES}:${SERVICE_PASSWORD_POSTGRES}@db:5432/${POSTGRES_DB:-talaud}?sslmode=disable
       - REDIS_ADDR=redis:6379
@@ -129,7 +130,7 @@ services:
     logging: *default-logging
 
   admin:
-    image: ${ADMIN_IMAGE:?}
+    image: ${ADMIN_IMAGE:-ghcr.io/wildan190/taxitalaud/admin:latest}
     restart: unless-stopped
     depends_on:
       - api

@@ -366,21 +366,29 @@ dengan `docker-compose.prod.yml`:
 
 ### 13.3 Variabel lingkungan
 
-Isi di **Environment Variables** resource tersebut:
+**Tidak ada variabel wajib** — compose sudah punya default yang aman, jadi cukup
+Deploy. Sesuaikan hanya bila perlu lewat **Environment Variables**:
 
-| Variabel | Wajib | Keterangan |
+| Variabel | Default | Keterangan |
 | --- | --- | --- |
-| `API_IMAGE` | ya | mis. `ghcr.io/<owner>/<repo>/api:latest` |
-| `ADMIN_IMAGE` | ya | mis. `ghcr.io/<owner>/<repo>/admin:latest` |
-| `JWT_SECRET` | ya | `openssl rand -hex 32` |
-| `POSTGRES_DB` | tidak | nama basis data (default `talaud`) |
-| `CORS_ALLOWED_ORIGINS` | tidak | default: URL admin dari Coolify |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | tidak | bootstrap akun admin pertama |
-| `MIDTRANS_*` | tidak | kredensial Midtrans cadangan |
+| `API_IMAGE` | `ghcr.io/wildan190/taxitalaud/api:latest` | image API; isi untuk pin tag/digest lain |
+| `ADMIN_IMAGE` | `ghcr.io/wildan190/taxitalaud/admin:latest` | image admin |
+| `JWT_SECRET` | dibuat Coolify (`SERVICE_HEX_64_JWT`) | kunci JWT; isi untuk memakai nilai sendiri |
+| `POSTGRES_DB` | `talaud` | nama basis data |
+| `CORS_ALLOWED_ORIGINS` | URL admin dari Coolify | tambahan origin yang diizinkan |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | kosong | bootstrap akun admin pertama |
+| `MIDTRANS_*` | kosong | kredensial Midtrans cadangan |
 
-`SERVICE_USER_POSTGRES`, `SERVICE_PASSWORD_POSTGRES`, `SERVICE_URL_API_8080`,
-dan `SERVICE_URL_ADMIN_3000` **dibuat otomatis oleh Coolify** (kredensial acak
-dan domain) — jangan diisi manual di `.env` mana pun.
+Variabel **dibuat otomatis oleh Coolify** (jangan diisi manual):
+`SERVICE_USER_POSTGRES`, `SERVICE_PASSWORD_POSTGRES` (kredensial Postgres),
+`SERVICE_HEX_64_JWT` (kunci JWT), `SERVICE_URL_API_8080` &
+`SERVICE_URL_ADMIN_3000` (domain).
+
+> **Penting soal interpolasi:** hindari `${VARIABLE:?}` di compose ini. Coolify
+> menjalankan `docker compose build`/`pull` dengan `build-time.env` yang hanya
+> memuat variabel build-time; variabel runtime yang ditandai wajib akan membuat
+> deploy gagal dengan `required variable ... is missing a value`. Gunakan
+> `${VARIABLE:-default}` alih-alih `${VARIABLE:?}`.
 
 ### 13.4 Domain
 
