@@ -78,15 +78,15 @@ const overallStatus = computed(() => ready.value?.status ?? (readyError.value ? 
 
     <div class="grid gap-4 lg:grid-cols-2">
       <SettingsHealthCard
-        :health="health"
+        :health="health ?? null"
         :loading="healthPending"
       />
       <SettingsDependencyCard
-        :ready="ready"
+        :ready="ready ?? null"
         :loading="readyPending"
       />
       <SettingsGeofenceCard
-        :geofence="geofence"
+        :geofence="geofence ?? null"
         :loading="geofencePending"
       />
       <SettingsSessionCard

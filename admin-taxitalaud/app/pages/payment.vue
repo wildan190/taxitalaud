@@ -26,7 +26,7 @@ const { data, pending, error, refresh } = useAsyncData(
     />
 
     <PaymentSettingsForm
-      :settings="data"
+      :settings="data ?? null"
       :loading="pending"
       @saved="data = $event"
       @refresh="refresh()"
