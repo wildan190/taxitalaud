@@ -47,7 +47,7 @@ const ROUTE_COLOR = '#2563eb'
 
 /** Warna cadangan bila variabel CSS Nuxt UI tidak ditemukan. */
 const TONE_FALLBACK: Record<string, string> = {
-  primary: '#16a34a',
+  primary: '#EE4D2D',
   info: '#0ea5e9',
   warning: '#f59e0b',
   success: '#22c55e',

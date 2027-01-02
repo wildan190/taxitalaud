@@ -1,7 +1,8 @@
 export default defineAppConfig({
   ui: {
     colors: {
-      primary: 'green',
+      // Nuansa oranye brand Taxi Talaud (senada aplikasi client, #EE4D2D).
+      primary: 'orange',
       neutral: 'zinc'
     }
   }

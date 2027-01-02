@@ -16,6 +16,20 @@
   --color-green-800: #016538;
   --color-green-900: #0A5331;
   --color-green-950: #052E16;
+
+  /* Nuansa oranye brand Taxi Talaud, diselaraskan dengan aplikasi client
+     (primary #EE4D2D). 500 dipakai tema terang, 400 dipakai tema gelap. */
+  --color-orange-50: #FFF3EF;
+  --color-orange-100: #FFE3D9;
+  --color-orange-200: #FFC6B3;
+  --color-orange-300: #FFA489;
+  --color-orange-400: #FF8A6B;
+  --color-orange-500: #EE4D2D;
+  --color-orange-600: #C93A1B;
+  --color-orange-700: #A32E13;
+  --color-orange-800: #7E2410;
+  --color-orange-900: #5A1B0C;
+  --color-orange-950: #3A1108;
 }
 
 @layer theme {

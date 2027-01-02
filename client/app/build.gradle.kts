@@ -79,17 +79,12 @@ android {
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
-            optimization {
-                enable = true
-                // Sertakan kode aplikasi agar ikut di-shrink & obfuscate R8,
-                // bukan hanya library. Aturan keep di src/main/keepRules.
-                packageScope = setOf(
-                    "com.jetamp.taxitalaud.**",
-                    "androidx.**",
-                    "kotlin.**",
-                    "kotlinx.**",
-                )
-            }
+            // Shrink + obfuscate memakai jalur R8 klasik yang stabil.
+            // Aturan keep tambahan tetap dipungut otomatis oleh AGP dari
+            // src/main/keepRules/ (lihat rules.keep).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
     compileOptions {

@@ -19,7 +19,7 @@ export interface ConfirmOptions {
 
 /** Warna tombol SweetAlert2 untuk tiap tone. */
 const TONE_COLOR: Record<NonNullable<ConfirmOptions['tone']>, string> = {
-  primary: '#00A155',
+  primary: '#EE4D2D',
   error: '#dc2626',
   warning: '#d97706'
 }
