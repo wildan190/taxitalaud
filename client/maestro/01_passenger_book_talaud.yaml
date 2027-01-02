@@ -19,7 +19,15 @@ name: "01 Penumpang memesan taksi di Talaud"
 - inputText: "Passenger#2026"
 - tapOn: "Masuk"
 
-# Layar penumpang tampil.
+# Layar Beranda penumpang tampil (gaya "TAXI TALAUD").
+- assertVisible:
+    id: "card_search_trip"
+
+# Buka layar pemesanan lewat kartu pencarian di Beranda.
+- tapOn:
+    id: "card_search_trip"
+
+# Kartu pemesanan tampil.
 - assertVisible:
     id: "card_booking"
 

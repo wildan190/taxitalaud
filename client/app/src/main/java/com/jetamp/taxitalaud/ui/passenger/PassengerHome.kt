@@ -1,0 +1,844 @@
+package com.jetamp.taxitalaud.ui.passenger
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.AirportShuttle
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.DirectionsBoat
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.LocalTaxi
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Sailing
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.jetamp.taxitalaud.data.local.Session
+import com.jetamp.taxitalaud.data.model.Announcement
+import com.jetamp.taxitalaud.data.model.Poi
+import com.jetamp.taxitalaud.data.model.Trip
+import com.jetamp.taxitalaud.ui.components.BrandLogo
+import com.jetamp.taxitalaud.ui.components.ConnectionDot
+import com.jetamp.taxitalaud.ui.components.DangerButton
+import com.jetamp.taxitalaud.ui.components.IconBadge
+import com.jetamp.taxitalaud.ui.components.MessageBanner
+import com.jetamp.taxitalaud.ui.components.PrimaryButton
+import com.jetamp.taxitalaud.ui.components.SecondaryButton
+import com.jetamp.taxitalaud.ui.components.SectionCard
+import com.jetamp.taxitalaud.ui.components.roleLabel
+import com.jetamp.taxitalaud.ui.components.shortName
+
+// ─── Layar Beranda penumpang bergaya "TAXI TALAUD" ───────────────────────────
+// Susunan mengikuti desain: header oranye, kartu dompet OrangePay, kartu
+// pencarian, kisi layanan transportasi, lalu tujuan populer dan pengumuman.
+
+// Ruang bawah header yang dipakai kartu dompet untuk menumpuk.
+private val HeaderBottomSpace = 64.dp
+
+// Seberapa jauh kartu dompet melewati tepi bawah header.
+private val WalletOverlap = 44.dp
+
+// Warna khas tiap layanan agar tiap kotak mudah dikenali sekilas.
+private val OceanBlue = Color(0xFF2563EB)
+private val OceanBlueSoft = Color(0xFFE8F0FE)
+private val SailBlue = Color(0xFF1E40AF)
+private val SailBlueSoft = Color(0xFFE4ECFB)
+private val AmberTile = Color(0xFFB45309)
+private val AmberTileSoft = Color(0xFFFBF1E1)
+private val GrassGreen = Color(0xFF0F9D58)
+private val GrassGreenSoft = Color(0xFFE6F5EC)
+private val CreamTile = Color(0xFFFFF3E6)
+private val PeachTile = Color(0xFFFDECE3)
+private val GoOjekOrange = Color(0xFFE8551F)
+
+// Tab pada bilah navigasi bawah.
+internal enum class PassengerTab(val label: String, val icon: ImageVector) {
+    HOME("Beranda", Icons.Filled.Home),
+    ACTIVITY("Aktivitas", Icons.AutoMirrored.Filled.ReceiptLong),
+    WALLET("OrangePay", Icons.Filled.AccountBalanceWallet),
+    ACCOUNT("Akun", Icons.Filled.Person),
+}
+
+// Satu layanan transportasi pada kisi "Layanan Transportasi". `vehicleType`
+// kosong berarti layanan tidak memetakan ke jenis kendaraan tertentu.
+internal data class TransportService(
+    val key: String,
+    val label: String,
+    val subtitle: String,
+    val badge: String?,
+    val icon: ImageVector,
+    val tint: Color,
+    val container: Color,
+    val vehicleType: String?,
+)
+
+private val Services = listOf(
+    TransportService("gotaksi", "GoTaksi", "Mobil AC", "HEMAT", Icons.Filled.LocalTaxi, Color(0xFFEE4D2D), CreamTile, "TAXI"),
+    TransportService("goojek", "GoOjek", "Motor Cepat", null, Icons.Filled.TwoWheeler, GoOjekOrange, PeachTile, "OJEK"),
+    TransportService("taksilaut", "Taksi Laut", "Speedboat", "LAUT", Icons.Filled.DirectionsBoat, OceanBlue, OceanBlueSoft, null),
+    TransportService("taksixl", "Taksi XL", "6 Kursi", null, Icons.Filled.AirportShuttle, AmberTile, AmberTileSoft, "TAXI"),
+    TransportService("charterlaut", "Charter Laut", "1 Perahu", null, Icons.Filled.Sailing, SailBlue, SailBlueSoft, null),
+    TransportService("gokirim", "GoKirim", "Antar Paket", null, Icons.Filled.Inventory2, GrassGreen, GrassGreenSoft, null),
+)
+
+// ─── Beranda ────────────────────────────────────────────────────────────────
+
+@Composable
+internal fun PassengerHome(
+    session: Session,
+    state: PassengerUiState,
+    onOpenBooking: () -> Unit,
+    onSelectService: (String?) -> Unit,
+    onSelectDestination: (Poi) -> Unit,
+    onOpenAccount: () -> Unit,
+    onDismissMessages: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        // Header oranye dengan kartu dompet yang menumpuk di tepi bawahnya.
+        Box(Modifier.fillMaxWidth()) {
+            HomeHeader(
+                greeting = "Halo, ${shortName(session.fullName)}!",
+                connected = state.realtimeConnected,
+                onBook = onOpenBooking,
+                onSettings = onOpenAccount,
+            )
+            OrangePayCard(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .offset(y = WalletOverlap)
+                    .padding(horizontal = 16.dp),
+            )
+        }
+        Spacer(Modifier.height(WalletOverlap + 16.dp))
+
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            state.error?.let { MessageBanner(it, isError = true, onDismiss = onDismissMessages) }
+            state.info?.let { MessageBanner(it, isError = false, onDismiss = onDismissMessages) }
+
+            SearchTripCard(onClick = onOpenBooking)
+            Spacer(Modifier.height(16.dp))
+            TransportServicesSection(onSelect = { onSelectService(it.vehicleType) })
+            Spacer(Modifier.height(20.dp))
+            PopularDestinationsSection(pois = state.pois, onPick = onSelectDestination)
+            if (state.announcements.isNotEmpty()) {
+                Spacer(Modifier.height(20.dp))
+                AnnouncementsCard(state.announcements)
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+// ─── Header oranye ──────────────────────────────────────────────────────────
+
+@Composable
+private fun HomeHeader(
+    greeting: String,
+    connected: Boolean,
+    onBook: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+            .background(MaterialTheme.colorScheme.primary)
+            .statusBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = HeaderBottomSpace),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BrandLogo(size = 46.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "TAXI TALAUD",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Filled.LocationOn,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.9f),
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        text = "Melonguane, Kep. Talaud",
+                        color = Color.White.copy(alpha = 0.9f),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    ConnectionDot(connected = connected)
+                }
+            }
+            HeaderCircleButton(
+                icon = Icons.Filled.DirectionsCar,
+                contentDescription = "Pesan kendaraan",
+                onClick = onBook,
+            )
+            Spacer(Modifier.width(10.dp))
+            HeaderCircleButton(
+                icon = Icons.Filled.Tune,
+                contentDescription = "Pengaturan akun",
+                onClick = onSettings,
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = greeting,
+            color = Color.White,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = "Pesan Taksi, Ojek, atau Speedboat dalam satu sentuhan",
+            color = Color.White.copy(alpha = 0.92f),
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+// Tombol bulat semi-transparan pada header.
+@Composable
+private fun HeaderCircleButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.18f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = Color.White,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+// ─── Kartu dompet OrangePay ─────────────────────────────────────────────────
+
+@Composable
+private fun OrangePayCard(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 6.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.AccountBalanceWallet,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "OrangePay",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Rp 250.000",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "1450 Poin • Ketuk cek mutasi",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(64.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant),
+            )
+            Spacer(Modifier.width(12.dp))
+            WalletAction(icon = Icons.Filled.AddCircle, label = "Isi Saldo")
+            Spacer(Modifier.width(6.dp))
+            WalletAction(icon = Icons.Filled.LocalOffer, label = "Promo")
+        }
+    }
+}
+
+// Aksi kecil pada kartu dompet (ikon bulat + label).
+@Composable
+private fun WalletAction(icon: ImageVector, label: String) {
+    Column(
+        modifier = Modifier.padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+// ─── Kartu pencarian tujuan ─────────────────────────────────────────────────
+
+@Composable
+private fun SearchTripCard(onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("card_search_trip")
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+        shadowElevation = 2.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Explore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Mau pergi ke mana hari ini?",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Cari tujuan darat atau dermaga antarpulau…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = onClick,
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+            ) {
+                Text("Pesan", fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+// ─── Kisi layanan transportasi ──────────────────────────────────────────────
+
+@Composable
+private fun TransportServicesSection(onSelect: (TransportService) -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                text = "Layanan Transportasi",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Services.take(3).forEach { service ->
+                    ServiceTile(
+                        service = service,
+                        onClick = { onSelect(service) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Services.drop(3).forEach { service ->
+                    ServiceTile(
+                        service = service,
+                        onClick = { onSelect(service) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+// Satu kotak layanan: ikon berwarna, nama, keterangan, dan lencana opsional.
+@Composable
+private fun ServiceTile(
+    service: TransportService,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("service_${service.key}")
+                .clickable(onClick = onClick),
+            shape = RoundedCornerShape(18.dp),
+            color = service.container,
+            border = BorderStroke(1.dp, service.tint.copy(alpha = 0.22f)),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(service.tint),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = service.icon,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = service.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(1.dp))
+                Text(
+                    text = service.subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        // Lencana menonjol di sudut kanan atas kotak.
+        service.badge?.let { badge ->
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 4.dp, y = (-6).dp),
+                shape = RoundedCornerShape(8.dp),
+                color = service.tint,
+            ) {
+                Text(
+                    text = badge,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+// ─── Tujuan & dermaga populer ───────────────────────────────────────────────
+
+@Composable
+private fun PopularDestinationsSection(pois: List<Poi>, onPick: (Poi) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = "Tujuan & Dermaga Populer",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = "Ketuk lokasi untuk langsung cek rute & estimasi ongkos",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            if (pois.isEmpty()) {
+                Text(
+                    text = "Daftar lokasi belum tersedia.",
+                    modifier = Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Column {
+                    pois.take(6).forEachIndexed { index, poi ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 68.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                            )
+                        }
+                        DestinationRow(poi = poi, onClick = { onPick(poi) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DestinationRow(poi: Poi, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconBadge(
+            icon = Icons.Filled.LocationOn,
+            tint = MaterialTheme.colorScheme.primary,
+            container = MaterialTheme.colorScheme.primaryContainer,
+            size = 42.dp,
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = poi.name.ifBlank { "Lokasi" },
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val detail = listOf(poi.category, poi.island).filter { it.isNotBlank() }.joinToString(" · ")
+            if (detail.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+// ─── Pengumuman ─────────────────────────────────────────────────────────────
+
+@Composable
+private fun AnnouncementsCard(announcements: List<Announcement>) {
+    SectionCard(
+        title = "Pengumuman",
+        subtitle = "Informasi terbaru seputar layanan",
+        icon = Icons.Filled.Campaign,
+    ) {
+        announcements.take(3).forEachIndexed { index, announcement ->
+            if (index > 0) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 10.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+            }
+            Text(
+                text = announcement.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = announcement.body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+// ─── Tab lain pada bilah bawah ──────────────────────────────────────────────
+
+@Composable
+internal fun PassengerActivityTab(history: List<Trip>) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        TabHeader(title = "Aktivitas", subtitle = "Riwayat perjalanan Anda")
+        Column(Modifier.padding(16.dp)) {
+            PassengerHistoryCard(history)
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+internal fun PassengerWalletTab() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        TabHeader(title = "OrangePay", subtitle = "Dompet digital Taxi Talaud")
+        Column(Modifier.padding(16.dp)) {
+            OrangePayCard()
+            Spacer(Modifier.height(16.dp))
+            SectionCard(
+                title = "Tentang OrangePay",
+                subtitle = "Bayar perjalanan tanpa uang tunai",
+                icon = Icons.Filled.AccountBalanceWallet,
+            ) {
+                Text(
+                    text = "Saldo dan poin terhubung ke akun Anda. Isi saldo lalu pakai untuk " +
+                        "membayar taksi, ojek, maupun taksi laut tanpa uang tunai.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+internal fun PassengerAccountTab(
+    session: Session,
+    connected: Boolean,
+    onSwitchRole: (String) -> Unit,
+    onLogout: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        TabHeader(title = "Akun", subtitle = "Kelola akun dan peran Anda")
+        Column(Modifier.padding(16.dp)) {
+            SectionCard(
+                title = session.fullName.ifBlank { "Pengguna" },
+                subtitle = "Peran aktif: ${roleLabel(session.activeRole)}",
+                icon = Icons.Filled.Person,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ConnectionDot(connected = connected)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (connected) "Terhubung ke server" else "Tidak terhubung",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                if (session.activeRole != "PASSENGER" && session.isPassenger) {
+                    PrimaryButton(
+                        text = "Mode Penumpang",
+                        onClick = { onSwitchRole("PASSENGER") },
+                        leadingIcon = Icons.Filled.Person,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+                if (session.activeRole != "DRIVER" && session.isDriver) {
+                    SecondaryButton(
+                        text = "Mode Driver",
+                        onClick = { onSwitchRole("DRIVER") },
+                        leadingIcon = Icons.Filled.LocalTaxi,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+                DangerButton(text = "Keluar", onClick = onLogout)
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+// Header oranye ringkas untuk tab selain Beranda.
+@Composable
+private fun TabHeader(title: String, subtitle: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.primary)
+            .statusBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp),
+    ) {
+        Text(
+            text = title,
+            color = Color.White,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = subtitle,
+            color = Color.White.copy(alpha = 0.9f),
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+// ─── Bilah navigasi bawah ───────────────────────────────────────────────────
+
+@Composable
+internal fun PassengerBottomBar(
+    selected: PassengerTab,
+    onSelect: (PassengerTab) -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 12.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PassengerTab.entries.forEach { tab ->
+                val active = tab == selected
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onSelect(tab) }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                            )
+                            .padding(horizontal = 18.dp, vertical = 5.dp),
+                    ) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = tab.label,
+                            tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = tab.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    )
+                }
+            }
+        }
+    }
+}
