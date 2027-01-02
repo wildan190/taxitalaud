@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TwoWheeler
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -160,25 +159,21 @@ internal fun PassengerBookingCard(
         Spacer(Modifier.height(18.dp))
         SectionLabel("Metode pembayaran")
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             availableMethods.forEach { method ->
-                FilterChip(
+                PaymentOption(
+                    title = Format.paymentMethod(method),
+                    subtitle = paymentSubtitle(method),
+                    icon = if (method == "CASH") {
+                        Icons.Filled.Payments
+                    } else {
+                        Icons.Filled.AccountBalanceWallet
+                    },
                     selected = state.paymentMethod == method,
                     onClick = { onPaymentMethod(method) },
-                    label = { Text(Format.paymentMethod(method)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = if (method == "CASH") {
-                                Icons.Filled.Payments
-                            } else {
-                                Icons.Filled.AccountBalanceWallet
-                            },
-                            contentDescription = null,
-                            modifier = Modifier.height(18.dp),
-                        )
-                    },
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.testTag("chip_payment_$method"),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("chip_payment_$method"),
                 )
             }
         }
@@ -359,6 +354,76 @@ private fun VehicleOption(
             }
         }
     }
+}
+
+// Kartu pilihan metode pembayaran: ikon besar, judul, dan keterangan singkat.
+@Composable
+private fun PaymentOption(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) OrangeSoft else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) Orange else MaterialTheme.colorScheme.outline,
+        ),
+        modifier = modifier.clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) Orange else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(26.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (selected) Orange else MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(Orange),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+// Keterangan singkat tiap metode pembayaran.
+private fun paymentSubtitle(method: String): String = when (method.uppercase()) {
+    "CASH" -> "Bayar tunai ke driver"
+    "MIDTRANS" -> "E-wallet / kartu"
+    else -> "Metode pembayaran"
 }
 
 // Ringkasan jarak, waktu, dan tarif pada panel berwarna lembut.
