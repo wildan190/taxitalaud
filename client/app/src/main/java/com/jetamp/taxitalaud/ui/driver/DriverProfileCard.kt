@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.LocalTaxi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +32,11 @@ import com.jetamp.taxitalaud.util.Format
 @Composable
 internal fun DriverProfileCard(driver: Driver) {
     val approved = driver.status == "APPROVED"
-    SectionCard(title = "Profil Driver") {
+    SectionCard(
+        title = "Profil Driver",
+        subtitle = "Identitas dan status verifikasi Anda",
+        icon = Icons.Filled.Badge,
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -65,7 +70,7 @@ internal fun DriverProfileCard(driver: Driver) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(Modifier.height(6.dp))
         KeyValueRow("Pelat", driver.vehiclePlate.ifBlank { "—" })
-        KeyValueRow("Sim", driver.licenseNumber.ifBlank { "—" })
+        KeyValueRow("SIM", driver.licenseNumber.ifBlank { "—" })
         KeyValueRow("Rating", "%.1f".format(driver.rating))
         KeyValueRow("Total trip", driver.totalTrips.toString())
     }

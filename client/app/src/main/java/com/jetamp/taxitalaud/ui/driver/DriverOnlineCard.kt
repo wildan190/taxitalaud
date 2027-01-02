@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -23,6 +21,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jetamp.taxitalaud.ui.components.IconBadge
+import com.jetamp.taxitalaud.ui.components.PrimaryButton
 import com.jetamp.taxitalaud.ui.components.SectionCard
 import com.jetamp.taxitalaud.ui.theme.Green
 import com.jetamp.taxitalaud.ui.theme.GreenSoft
@@ -36,7 +35,11 @@ internal fun DriverOnlineCard(
     onToggle: () -> Unit,
     onSendLocation: () -> Unit,
 ) {
-    SectionCard(title = "Status Kerja") {
+    SectionCard(
+        title = "Status Kerja",
+        subtitle = "Atur kesiapan Anda menerima order",
+        icon = Icons.Filled.PowerSettingsNew,
+    ) {
         Surface(
             color = if (online) GreenSoft else MaterialTheme.colorScheme.surfaceVariant,
             shape = MaterialTheme.shapes.medium,
@@ -85,17 +88,11 @@ internal fun DriverOnlineCard(
         }
 
         Spacer(Modifier.height(12.dp))
-        Button(
+        PrimaryButton(
+            text = "Kirim lokasi sekarang",
             onClick = onSendLocation,
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .testTag("btn_send_location"),
-        ) {
-            Icon(Icons.Filled.MyLocation, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Kirim lokasi sekarang", fontWeight = FontWeight.SemiBold)
-        }
+            leadingIcon = Icons.Filled.MyLocation,
+            modifier = Modifier.testTag("btn_send_location"),
+        )
     }
 }

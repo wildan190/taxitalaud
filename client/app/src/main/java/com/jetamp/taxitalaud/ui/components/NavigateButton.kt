@@ -4,18 +4,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import com.jetamp.taxitalaud.data.model.GeoPoint
 
 // Membuka aplikasi peta eksternal menuju titik tujuan tanpa API key.
@@ -51,7 +45,8 @@ fun NavigateButton(
     val context = LocalContext.current
     val valid = destination != null && !(destination.lat == 0.0 && destination.lng == 0.0)
 
-    OutlinedButton(
+    SecondaryButton(
+        text = "Buka navigasi",
         onClick = {
             val point = destination
             val opened = point != null && openExternalNavigation(context, point)
@@ -64,10 +59,7 @@ fun NavigateButton(
             }
         },
         enabled = valid,
+        leadingIcon = Icons.Filled.Navigation,
         modifier = modifier.testTag("btn_navigate"),
-    ) {
-        Icon(Icons.Filled.Navigation, contentDescription = null)
-        Spacer(Modifier.width(8.dp))
-        Text("Buka navigasi")
-    }
+    )
 }

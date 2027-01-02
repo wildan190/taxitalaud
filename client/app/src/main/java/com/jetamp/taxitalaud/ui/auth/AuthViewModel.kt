@@ -20,8 +20,6 @@ data class AuthUiState(
     val loading: Boolean = false,
     val error: String? = null,
     val info: String? = null,
-    // Bila terisi, UI menampilkan langkah verifikasi OTP untuk nomor ini.
-    val otpPhone: String? = null,
 )
 
 // Isian formulir pendaftaran akun (penumpang atau driver).
@@ -39,7 +37,7 @@ data class RegisterInput(
     val vehicleColor: String = "",
 )
 
-// Menangani login password, login OTP, pergantian peran, dan logout.
+// Menangani login password, pendaftaran akun, pergantian peran, dan logout.
 class AuthViewModel(
     private val repo: TalaudRepository = AppGraph.container.repository,
     private val store: TokenStore = AppGraph.container.tokenStore,
@@ -110,42 +108,6 @@ class AuthViewModel(
                 .onSuccess { applySession(it) }
                 .onFailure { fail(it) }
         }
-    }
-
-    fun requestOtp(phone: String) {
-        if (phone.isBlank()) {
-            _state.update { it.copy(error = "Nomor telepon wajib diisi.") }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null, info = null) }
-            runCatching { repo.otpRequest(phone) }
-                .onSuccess { resp ->
-                    val hint = resp.devCode?.let { "Kode OTP (dev): $it" } ?: "Kode OTP telah dikirim."
-                    _state.update {
-                        it.copy(loading = false, otpPhone = phone.trim(), info = hint, error = null)
-                    }
-                }
-                .onFailure { fail(it) }
-        }
-    }
-
-    fun verifyOtp(code: String) {
-        val phone = _state.value.otpPhone ?: return
-        if (code.isBlank()) {
-            _state.update { it.copy(error = "Masukkan kode OTP.") }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
-            runCatching { repo.otpVerify(phone, code) }
-                .onSuccess { applySession(it) }
-                .onFailure { fail(it) }
-        }
-    }
-
-    fun cancelOtp() {
-        _state.update { it.copy(otpPhone = null, info = null, error = null) }
     }
 
     // Berpindah peran aktif (PASSENGER <-> DRIVER). Token baru diterbitkan server.

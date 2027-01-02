@@ -9,13 +9,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jetamp.taxitalaud.data.model.Offer
 import com.jetamp.taxitalaud.ui.components.IconBadge
+import com.jetamp.taxitalaud.ui.components.PrimaryButton
+import com.jetamp.taxitalaud.ui.components.SecondaryButton
 import com.jetamp.taxitalaud.ui.components.SectionCard
 import com.jetamp.taxitalaud.ui.theme.Orange
 import com.jetamp.taxitalaud.ui.theme.OrangeSoft
@@ -40,24 +41,26 @@ internal fun DriverOffersCard(
     onReject: (String) -> Unit,
     onRefresh: () -> Unit,
 ) {
-    SectionCard(title = "Tawaran Order") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = if (!enabled) "Aktifkan mode online untuk menerima order." else "${offers.size} tawaran menunggu",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
+    SectionCard(
+        title = "Tawaran Order",
+        subtitle = if (enabled) {
+            if (offers.isEmpty()) "Belum ada tawaran masuk" else "${offers.size} tawaran menunggu"
+        } else {
+            "Aktifkan mode online untuk menerima order"
+        },
+        icon = Icons.Filled.LocalOffer,
+        trailing = {
             IconButton(onClick = onRefresh) {
                 Icon(Icons.Filled.Refresh, contentDescription = "Muat ulang tawaran")
             }
-        }
-
+        },
+    ) {
         if (offers.isEmpty()) {
             Text(
                 text = "Belum ada tawaran.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 4.dp),
             )
             return@SectionCard
         }
@@ -102,7 +105,9 @@ internal fun DriverOffersCard(
                             text = "${Format.km(offer.distanceKm)} · ≈ ${Format.km(offer.driverDistanceKm)} ke jemput",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
                         )
+                        Spacer(Modifier.width(8.dp))
                         Text(
                             text = Format.rupiah(offer.fareIdr),
                             style = MaterialTheme.typography.titleMedium,
@@ -112,27 +117,20 @@ internal fun DriverOffersCard(
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                        PrimaryButton(
+                            text = "Terima",
                             onClick = { onAccept(offer.tripId) },
                             enabled = enabled,
-                            shape = MaterialTheme.shapes.medium,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
                                 .testTag("btn_accept_${offer.tripId}"),
-                        ) {
-                            Text("Terima", fontWeight = FontWeight.SemiBold)
-                        }
-                        OutlinedButton(
+                        )
+                        SecondaryButton(
+                            text = "Tolak",
                             onClick = { onReject(offer.tripId) },
                             enabled = enabled,
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                        ) {
-                            Text("Tolak", fontWeight = FontWeight.SemiBold)
-                        }
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }

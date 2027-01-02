@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LocalTaxi
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TwoWheeler
@@ -32,12 +33,17 @@ import com.jetamp.taxitalaud.util.Format
 // Kartu riwayat perjalanan driver beserta penilaian penumpang bila ada.
 @Composable
 internal fun DriverHistoryCard(history: List<Trip>) {
-    SectionCard(title = "Riwayat Perjalanan") {
+    SectionCard(
+        title = "Riwayat Perjalanan",
+        subtitle = "Perjalanan terakhir yang Anda selesaikan",
+        icon = Icons.Filled.History,
+    ) {
         if (history.isEmpty()) {
             Text(
                 text = "Belum ada perjalanan.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 4.dp),
             )
             return@SectionCard
         }

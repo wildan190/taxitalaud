@@ -1,37 +1,42 @@
 package com.jetamp.taxitalaud.ui.passenger
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.LocalTaxi
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TwoWheeler
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -40,7 +45,11 @@ import androidx.compose.ui.unit.dp
 import com.jetamp.taxitalaud.ui.components.IconBadge
 import com.jetamp.taxitalaud.ui.components.MapCanvas
 import com.jetamp.taxitalaud.ui.components.MapLegend
+import com.jetamp.taxitalaud.ui.components.PrimaryButton
+import com.jetamp.taxitalaud.ui.components.SecondaryButton
 import com.jetamp.taxitalaud.ui.components.SectionCard
+import com.jetamp.taxitalaud.ui.components.SectionLabel
+import com.jetamp.taxitalaud.ui.components.StatBlock
 import com.jetamp.taxitalaud.ui.theme.Green
 import com.jetamp.taxitalaud.ui.theme.GreenSoft
 import com.jetamp.taxitalaud.ui.theme.Orange
@@ -67,6 +76,8 @@ internal fun PassengerBookingCard(
 
     SectionCard(
         title = "Mau ke mana hari ini?",
+        subtitle = "Tentukan titik jemput dan tujuan Anda",
+        icon = Icons.Filled.Explore,
         modifier = Modifier.testTag("card_booking"),
     ) {
         MapCanvas(
@@ -96,6 +107,9 @@ internal fun PassengerBookingCard(
             onValueChange = onDropoffDetail,
             label = { Text("Detail alamat tujuan (opsional)") },
             placeholder = { Text("Patokan, warna rumah, dsb.") },
+            leadingIcon = {
+                Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(20.dp))
+            },
             singleLine = true,
             shape = MaterialTheme.shapes.medium,
             modifier = Modifier
@@ -103,16 +117,14 @@ internal fun PassengerBookingCard(
                 .testTag("field_dropoff_detail"),
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(
+            SecondaryButton(
+                text = "Lokasi saya",
                 onClick = onUseMyLocation,
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Icon(Icons.Filled.MyLocation, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Lokasi saya")
-            }
+                leadingIcon = Icons.Filled.MyLocation,
+                modifier = Modifier.weight(1f),
+            )
             Spacer(Modifier.width(8.dp))
             IconButton(onClick = onRefresh) {
                 Icon(Icons.Filled.Refresh, contentDescription = "Muat ulang")
@@ -183,28 +195,22 @@ internal fun PassengerBookingCard(
 
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(
+            SecondaryButton(
+                text = "Estimasi",
                 onClick = onEstimate,
                 enabled = !state.loading,
-                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .weight(1f)
-                    .height(52.dp)
                     .testTag("btn_estimate"),
-            ) {
-                Text("Estimasi", fontWeight = FontWeight.SemiBold)
-            }
-            Button(
+            )
+            PrimaryButton(
+                text = "Pesan",
                 onClick = onBook,
                 enabled = !state.loading,
-                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .weight(1f)
-                    .height(52.dp)
                     .testTag("btn_book"),
-            ) {
-                Text("Pesan", fontWeight = FontWeight.SemiBold)
-            }
+            )
         }
     }
 }
@@ -292,7 +298,7 @@ private fun PointPickerRow(
     }
 }
 
-// Kartu pilihan jenis kendaraan yang dapat ditekan.
+// Kartu pilihan jenis kendaraan yang dapat ditekan, dengan tanda centang saat terpilih.
 @Composable
 private fun VehicleOption(
     title: String,
@@ -312,16 +318,17 @@ private fun VehicleOption(
         modifier = modifier.clickable(onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (selected) Orange else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(26.dp),
             )
             Spacer(Modifier.width(10.dp))
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
@@ -333,6 +340,22 @@ private fun VehicleOption(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(Orange),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
             }
         }
     }
@@ -356,8 +379,16 @@ private fun FareSummary(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                SummaryStat("Jarak", distance)
-                SummaryStat("Perkiraan waktu", duration)
+                StatBlock(
+                    label = "Jarak",
+                    value = distance,
+                    valueColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                StatBlock(
+                    label = "Perkiraan waktu",
+                    value = duration,
+                    valueColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
             }
             Spacer(Modifier.height(12.dp))
             HorizontalDivider(color = Orange.copy(alpha = 0.25f))
@@ -368,7 +399,7 @@ private fun FareSummary(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Tarif $vehicleLabel",
+                    text = "Estimasi tarif $vehicleLabel",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
@@ -380,31 +411,4 @@ private fun FareSummary(
             }
         }
     }
-}
-
-@Composable
-private fun SummaryStat(label: String, value: String) {
-    Column {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
-    }
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }

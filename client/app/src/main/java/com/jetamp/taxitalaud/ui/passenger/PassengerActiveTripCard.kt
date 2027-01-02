@@ -1,6 +1,5 @@
 package com.jetamp.taxitalaud.ui.passenger
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,13 +10,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,11 +26,14 @@ import androidx.compose.ui.unit.dp
 import com.jetamp.taxitalaud.data.model.GeoPoint
 import com.jetamp.taxitalaud.data.model.Trip
 import com.jetamp.taxitalaud.data.model.isPaid
+import com.jetamp.taxitalaud.ui.components.DangerButton
+import com.jetamp.taxitalaud.ui.components.FarePanel
 import com.jetamp.taxitalaud.ui.components.IconBadge
 import com.jetamp.taxitalaud.ui.components.KeyValueRow
 import com.jetamp.taxitalaud.ui.components.MapCanvas
 import com.jetamp.taxitalaud.ui.components.MapLegend
 import com.jetamp.taxitalaud.ui.components.NavigateButton
+import com.jetamp.taxitalaud.ui.components.PrimaryButton
 import com.jetamp.taxitalaud.ui.components.SectionCard
 import com.jetamp.taxitalaud.ui.components.StatusPill
 import com.jetamp.taxitalaud.ui.theme.Orange
@@ -58,7 +58,12 @@ internal fun PassengerActiveTripCard(
     // jemput; pada fase lain dipakai rute perjalanan (jemput -> tujuan).
     val shownRoute = if (approaching && pickupRoute.isNotEmpty()) pickupRoute else route
     val shownDriver = driverPoint ?: trip.driverPoint
-    SectionCard(title = "Perjalanan Aktif", modifier = Modifier.testTag("card_active_trip")) {
+    SectionCard(
+        title = "Perjalanan Aktif",
+        subtitle = "Pantau posisi driver secara langsung",
+        icon = Icons.Filled.Navigation,
+        modifier = Modifier.testTag("card_active_trip"),
+    ) {
         StatusPill(text = Format.tripStatus(trip.status), container = Orange)
         Spacer(Modifier.height(12.dp))
         MapCanvas(
@@ -88,29 +93,8 @@ internal fun PassengerActiveTripCard(
         }
         KeyValueRow("Jarak", Format.km(trip.distanceKm))
 
-        Spacer(Modifier.height(10.dp))
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Total tarif",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                Text(
-                    text = Format.rupiah(trip.fareIdr),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-        }
+        Spacer(Modifier.height(14.dp))
+        FarePanel(label = "Total tarif", amount = Format.rupiah(trip.fareIdr))
 
         Spacer(Modifier.height(12.dp))
         NavigateButton(destination = trip.dropoff, modifier = Modifier.fillMaxWidth())
@@ -118,30 +102,16 @@ internal fun PassengerActiveTripCard(
         // Tombol bayar Midtrans hanya muncul bila metode Midtrans dan belum lunas.
         if (trip.paymentMethod == "MIDTRANS" && !trip.isPaid) {
             Spacer(Modifier.height(10.dp))
-            Button(
+            PrimaryButton(
+                text = if (paying) "Menyiapkan pembayaran…" else "Bayar sekarang",
                 onClick = onPay,
-                enabled = !paying,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .testTag("btn_pay_midtrans"),
-            ) {
-                Text(if (paying) "Menyiapkan pembayaran…" else "Bayar sekarang", fontWeight = FontWeight.SemiBold)
-            }
+                loading = paying,
+                modifier = Modifier.testTag("btn_pay_midtrans"),
+            )
         }
 
         Spacer(Modifier.height(10.dp))
-        OutlinedButton(
-            onClick = onCancel,
-            shape = MaterialTheme.shapes.medium,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-        ) {
-            Text("Batalkan perjalanan", fontWeight = FontWeight.SemiBold)
-        }
+        DangerButton(text = "Batalkan perjalanan", onClick = onCancel)
     }
 }
 
