@@ -414,27 +414,18 @@ fun DangerButton(
     }
 }
 
-// Indikator kecil status koneksi realtime.
+// Indikator kecil status koneksi realtime: hanya titik hijau/merah tanpa label.
 @Composable
 fun ConnectionDot(
     connected: Boolean,
     modifier: Modifier = Modifier,
-    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(if (connected) OnlineDot else OfflineDot),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = if (connected) "Realtime aktif" else "Realtime terputus",
-            style = MaterialTheme.typography.labelSmall,
-            color = contentColor,
-        )
-    }
+    Box(
+        modifier
+            .size(10.dp)
+            .clip(CircleShape)
+            .background(if (connected) OnlineDot else OfflineDot),
+    )
 }
 
 // Bilah atas oranye khas brand dengan menu akun (ganti peran & keluar).
@@ -470,8 +461,7 @@ fun TalaudTopBar(
         actions = {
             ConnectionDot(
                 connected = connected,
-                contentColor = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier.padding(end = 2.dp),
+                modifier = Modifier.padding(end = 6.dp),
             )
             AccountMenu(
                 session = session,

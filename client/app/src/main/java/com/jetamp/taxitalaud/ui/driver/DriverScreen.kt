@@ -63,6 +63,8 @@ fun DriverScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(padding)
+                // Beri jarak dari bilah atas agar konten tidak terasa menempel.
+                .padding(top = 16.dp)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

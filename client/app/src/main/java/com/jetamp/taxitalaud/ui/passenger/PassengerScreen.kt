@@ -86,6 +86,8 @@ fun PassengerScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(padding)
+                // Beri jarak dari bilah atas agar konten tidak terasa menempel.
+                .padding(top = 16.dp)
                 // Naikkan konten agar field input tidak tertutup keyboard.
                 .imePadding()
                 .padding(horizontal = 16.dp),
