@@ -378,7 +378,8 @@ Deploy. Sesuaikan hanya bila perlu lewat **Environment Variables**:
 | `ADMIN_IMAGE` | `ghcr.io/wildan190/taxitalaud/admin:latest` | image admin |
 | `JWT_SECRET` | dibuat Coolify (`SERVICE_HEX_64_JWT`) | kunci JWT; isi untuk memakai nilai sendiri |
 | `POSTGRES_DB` | `talaud` | nama basis data |
-| `CORS_ALLOWED_ORIGINS` | URL admin dari Coolify | tambahan origin yang diizinkan |
+| `CORS_ALLOWED_ORIGINS` | URL admin dari Coolify | origin yang diizinkan. **Set eksplisit tanpa port** (mis. `https://admin.contoh.id`); default `SERVICE_URL_ADMIN_3000` memuat `:3000` sehingga origin peramban (tanpa port) ditolak |
+| `NUXT_PUBLIC_API_BASE` | URL API dari Coolify | alamat API yang dipanggil panel. **Set eksplisit tanpa port** (mis. `https://api.contoh.id`); default `SERVICE_URL_API_8080` memuat `:8080` yang tak dapat diakses peramban (gejala: "Terjadi kesalahan saat menghubungi server.") |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | kosong | bootstrap akun admin pertama |
 | `MIDTRANS_*` | kosong | kredensial Midtrans cadangan |
 

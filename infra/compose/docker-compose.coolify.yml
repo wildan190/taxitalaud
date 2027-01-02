@@ -100,6 +100,9 @@ services:
       - DB_DSN=postgres://${SERVICE_USER_POSTGRES}:${SERVICE_PASSWORD_POSTGRES}@db:5432/${POSTGRES_DB:-talaud}?sslmode=disable
       - REDIS_ADDR=redis:6379
       # Izinkan panel admin memanggil API (default: URL admin dari Coolify).
+      # PENTING: set eksplisit ke URL admin TANPA port
+      # (mis. `https://admin.contoh.id`), karena default `SERVICE_URL_ADMIN_3000`
+      # menyertakan `:3000` sedangkan origin peramban tanpa port.
       - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-${SERVICE_URL_ADMIN_3000}}
       - RATE_LIMIT_PER_MINUTE=${RATE_LIMIT_PER_MINUTE:-240}
       - AUTH_RATE_LIMIT_PER_MINUTE=${AUTH_RATE_LIMIT_PER_MINUTE:-10}
@@ -138,7 +141,13 @@ services:
       # Domain publik panel admin (dibuat Coolify).
       - SERVICE_URL_ADMIN_3000
       # Panel memanggil API lewat domain publik API di atas.
-      - NUXT_PUBLIC_API_BASE=${SERVICE_URL_API_8080}
+      #
+      # PENTING: nilai default `SERVICE_URL_API_8080` dari Coolify menyertakan
+      # port container (mis. `https://api.contoh.id:8080`) yang tidak dapat
+      # diakses peramban dan memicu "Terjadi kesalahan saat menghubungi server."
+      # Set env NUXT_PUBLIC_API_BASE ke URL API publik TANPA port
+      # (mis. `https://api.contoh.id`) di Environment Variables Coolify.
+      - NUXT_PUBLIC_API_BASE=${NUXT_PUBLIC_API_BASE:-${SERVICE_URL_API_8080}}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
       interval: 30s
