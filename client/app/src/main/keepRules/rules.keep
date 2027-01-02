@@ -63,3 +63,12 @@
 # ---------------------------------------------------------------------------
 -keep class org.osmdroid.** { *; }
 -dontwarn org.osmdroid.**
+
+# ---------------------------------------------------------------------------
+# Tink (androidx.security:security-crypto) — EncryptedSharedPreferences
+# Tink mereferensikan anotasi errorprone yang bersifat compile-only sehingga
+# tidak ada saat runtime. Tanpa -dontwarn, R8 gagal: "Missing class
+# com.google.errorprone.annotations.Immutable (referenced from:
+# com.google.crypto.tink.KeyTemplate ...)".
+# ---------------------------------------------------------------------------
+-dontwarn com.google.errorprone.annotations.**
