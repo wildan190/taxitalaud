@@ -6,11 +6,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -47,7 +53,19 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TalaudApp(authViewModel: AuthViewModel = viewModel()) {
     val session by AppGraph.container.tokenStore.session.collectAsStateWithLifecycle()
+    val authState by authViewModel.state.collectAsStateWithLifecycle()
     val current = session
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Saat layar dalam aplikasi aktif, kegagalan aksi akun (mis. ganti peran)
+    // ditampilkan sebagai snackbar karena layar login tidak sedang tampil.
+    LaunchedEffect(authState.error, current) {
+        val message = authState.error
+        if (current != null && message != null) {
+            snackbarHostState.showSnackbar(message)
+            authViewModel.dismissMessages()
+        }
+    }
 
     Surface(
         // testTagsAsResourceId memungkinkan Maestro membaca testTag Compose.
@@ -56,17 +74,23 @@ private fun TalaudApp(authViewModel: AuthViewModel = viewModel()) {
             .semantics { testTagsAsResourceId = true },
         color = MaterialTheme.colorScheme.background,
     ) {
-        when {
-            current == null -> LoginScreen(viewModel = authViewModel)
-            current.activeRole == "DRIVER" -> DriverScreen(
-                session = current,
-                onSwitchRole = authViewModel::switchRole,
-                onLogout = authViewModel::logout,
-            )
-            else -> PassengerScreen(
-                session = current,
-                onSwitchRole = authViewModel::switchRole,
-                onLogout = authViewModel::logout,
+        Box(Modifier.fillMaxSize()) {
+            when {
+                current == null -> LoginScreen(viewModel = authViewModel)
+                current.activeRole == "DRIVER" -> DriverScreen(
+                    session = current,
+                    onSwitchRole = authViewModel::switchRole,
+                    onLogout = authViewModel::logout,
+                )
+                else -> PassengerScreen(
+                    session = current,
+                    onSwitchRole = authViewModel::switchRole,
+                    onLogout = authViewModel::logout,
+                )
+            }
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }

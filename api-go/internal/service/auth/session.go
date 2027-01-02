@@ -122,8 +122,9 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (Session, erro
 		PasswordHash: hash,
 		FullName:     fullName,
 		Roles:        roles,
-		// Peran aktif tetap penumpang sampai driver disetujui admin.
-		ActiveRole: domain.RolePassenger,
+		// Driver baru langsung masuk peran DRIVER agar dapat membuka layar driver;
+		// untuk menerima order, status driver tetap harus disetujui admin.
+		ActiveRole: role,
 		Status:     domain.UserStatusActive,
 	}
 	if err := s.users.Create(ctx, user); err != nil {
@@ -178,11 +179,6 @@ func (s *Service) SwitchRole(ctx context.Context, userID string, role domain.Rol
 	if !user.HasRole(role) {
 		return Session{}, domain.ErrRoleNotAvailable(string(role))
 	}
-	if role == domain.RoleDriver {
-		if err := s.ensureDriverApproved(ctx, userID); err != nil {
-			return Session{}, err
-		}
-	}
 	if user.ActiveRole != role {
 		if err := s.users.UpdateActiveRole(ctx, userID, role); err != nil {
 			return Session{}, err
@@ -234,11 +230,6 @@ func (s *Service) chooseRole(ctx context.Context, user *domain.User, requested *
 		if !user.HasRole(*requested) {
 			return "", domain.ErrRoleNotAvailable(string(*requested))
 		}
-		if *requested == domain.RoleDriver {
-			if err := s.ensureDriverApproved(ctx, user.ID); err != nil {
-				return "", err
-			}
-		}
 		return *requested, nil
 	}
 	if user.ActiveRole.Valid() && user.HasRole(user.ActiveRole) {
@@ -248,21 +239,6 @@ func (s *Service) chooseRole(ctx context.Context, user *domain.User, requested *
 		return user.Roles[0], nil
 	}
 	return domain.RolePassenger, nil
-}
-
-// ensureDriverApproved memastikan profil driver sudah disetujui admin.
-func (s *Service) ensureDriverApproved(ctx context.Context, userID string) error {
-	driver, err := s.drivers.ByID(ctx, userID)
-	if err != nil {
-		if domain.AsAPIError(err).Code == domain.CodeNotFound {
-			return domain.ErrDriverNotApproved("PENDING")
-		}
-		return err
-	}
-	if !driver.Status.CanGoOnline() {
-		return domain.ErrDriverNotApproved(string(driver.Status))
-	}
-	return nil
 }
 
 // issue menerbitkan pasangan token dan menyimpan refresh token.

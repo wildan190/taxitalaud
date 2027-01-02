@@ -101,8 +101,9 @@ paths:
       summary: Daftar akun baru (penumpang atau driver)
       description: >-
         Membuat akun baru lalu langsung menerbitkan sesi (auto-login). Bila role = DRIVER,
-        profil kendaraan dibuat berstatus PENDING dan harus diverifikasi admin sebelum
-        driver dapat menerima order.
+        profil kendaraan dibuat berstatus PENDING dan peran aktif disetel DRIVER sehingga
+        pengguna langsung masuk mode driver; untuk menerima order, driver harus diverifikasi
+        admin lebih dulu.
       security: []
       requestBody:
         required: true
@@ -208,7 +209,10 @@ paths:
     post:
       tags: [Auth]
       summary: Berpindah peran aktif (PASSENGER <-> DRIVER)
-      description: Driver harus berstatus `APPROVED` sebelum dapat berpindah ke peran DRIVER.
+      description: >-
+        Berpindah peran aktif. Akun hanya dapat berpindah ke peran yang dimilikinya.
+        Masuk peran DRIVER tidak memerlukan verifikasi, namun menerima order tetap
+        mensyaratkan status driver `APPROVED`.
       requestBody:
         required: true
         content:
