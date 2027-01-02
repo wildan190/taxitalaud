@@ -45,7 +45,7 @@ paths:
   /:
     get:
       tags: [Health]
-      summary: Alias liveness probe (agar probe akar tidak 404)
+      summary: Alias liveness probe (agar healthcheck akar tidak 404)
       security: []
       responses:
         '200':

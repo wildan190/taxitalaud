@@ -106,6 +106,12 @@ services:
       # Nilai ini selalu menang atas `.env` agar penamaan host internal benar.
       DB_DSN: postgres://${POSTGRES_USER:-talaud}:${POSTGRES_PASSWORD:-talaud}@db:5432/${POSTGRES_DB:-talaud}?sslmode=disable
       REDIS_ADDR: redis:6379
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
     expose:
       - "8080"
     deploy:
@@ -133,6 +139,12 @@ services:
     environment:
       # Alamat API publik yang dipanggil peramban panel admin.
       NUXT_PUBLIC_API_BASE: https://${DOMAIN}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
     expose:
       - "3000"
     deploy:
