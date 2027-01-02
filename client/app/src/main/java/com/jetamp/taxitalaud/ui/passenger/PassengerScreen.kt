@@ -180,8 +180,10 @@ fun PassengerScreen(
     }
 
     pickerTarget?.let { target ->
-        PoiPickerDialog(
-            title = if (target == PickerTarget.PICKUP) "Pilih titik jemput" else "Pilih tujuan",
+        val isDropoff = target == PickerTarget.DROPOFF
+        PoiPickerScreen(
+            isDropoff = isDropoff,
+            originLabel = if (isDropoff) state.pickupLabel else state.dropoffLabel,
             pois = state.pois,
             onPick = { poi ->
                 if (target == PickerTarget.PICKUP) viewModel.selectPickup(poi) else viewModel.selectDropoff(poi)
