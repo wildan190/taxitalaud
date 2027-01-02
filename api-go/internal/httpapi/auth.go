@@ -102,15 +102,15 @@ type googleLoginRequest struct {
 	IDToken string `json:"id_token"`
 }
 
-// googleLogin menukar ID token Google dengan sesi. Akun penumpang dibuat
-// otomatis bila emailnya belum terdaftar (login atau daftar lewat Google).
+// googleLogin menukar ID token Firebase (hasil sign-in Google) dengan sesi.
+// Akun penumpang dibuat otomatis bila emailnya belum terdaftar.
 func (s *server) googleLogin(w http.ResponseWriter, r *http.Request) {
 	var req googleLoginRequest
 	if err := httpx.Decode(r, &req); err != nil {
 		httpx.Error(w, r, err)
 		return
 	}
-	ident, err := s.deps.Google.Verify(r.Context(), req.IDToken)
+	ident, err := s.deps.Firebase.Verify(r.Context(), req.IDToken)
 	if err != nil {
 		httpx.Error(w, r, err)
 		return

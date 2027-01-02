@@ -36,8 +36,8 @@ data class AuthSession(
 @Serializable
 data class LoginRequest(val login: String, val password: String, val role: String? = null)
 
-// Login/daftar penumpang lewat Google: ID token dari Credential Manager dikirim
-// ke server untuk diverifikasi, lalu server menerbitkan sesi.
+// Login/daftar penumpang lewat Google: ID token Firebase (hasil sign-in Google)
+// dikirim ke server untuk diverifikasi, lalu server menerbitkan sesi.
 @Serializable
 data class GoogleLoginRequest(@SerialName("id_token") val idToken: String)
 

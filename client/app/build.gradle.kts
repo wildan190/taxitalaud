@@ -23,10 +23,10 @@ val hasReleaseSigning = listOf(
 
 // Versi aplikasi dapat ditimpa lewat opsi Gradle -PappVersionName / -PappVersionCode.
 // .github/workflows/android-release.yml mengisinya dari nama tag rilis sehingga
-// versionName APK selalu sama dengan tag (mis. tag `v1.10.0` -> "1.10.0" / 11000).
+// versionName APK selalu sama dengan tag (mis. tag `v1.11.0` -> "1.11.0" / 11100).
 // Nilai baku di bawah hanya dipakai untuk build lokal / tanpa tag.
-val appVersionName = (findProperty("appVersionName") as String?) ?: "1.10.0"
-val appVersionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 11_000
+val appVersionName = (findProperty("appVersionName") as String?) ?: "1.11.0"
+val appVersionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 11_100
 
 android {
     namespace = "com.jetamp.taxitalaud"
@@ -143,6 +143,8 @@ dependencies {
     // Firebase Cloud Messaging (notifikasi push). Versi dikelola Firebase BoM.
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    // Firebase Authentication: menukar ID token Google dengan sesi Firebase.
+    implementation(libs.firebase.auth)
     // Google Sign-In penumpang (Credential Manager + Google ID token).
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)

@@ -143,10 +143,11 @@ paths:
       tags: [Auth]
       summary: Login atau daftar penumpang lewat Google
       description: >-
-        Menerima ID token Google dari aplikasi Android (Credential Manager).
-        Server memverifikasi token ke Google dan mencocokkan klaim `aud` dengan
-        client ID OAuth yang dikonfigurasi (GOOGLE_OAUTH_CLIENT_ID). Bila email
-        sudah terdaftar, sesi diterbitkan untuk akun tersebut; bila belum, akun
+        Menerima ID token Firebase Authentication (hasil sign-in Google di
+        aplikasi Android). Server memverifikasi tanda tangan token dengan kunci
+        publik Google, lalu mencocokkan klaim `iss`/`aud` dengan project ID
+        Firebase yang dikonfigurasi (FIREBASE_PROJECT_ID). Bila email sudah
+        terdaftar, sesi diterbitkan untuk akun tersebut; bila belum, akun
         penumpang baru dibuat lalu sesi langsung diterbitkan.
       security: []
       requestBody:
@@ -1727,8 +1728,8 @@ components:
         id_token:
           type: string
           description: >-
-            ID token Google (JWT) dari Credential Manager, dengan `aud` sama
-            dengan client ID OAuth (tipe Web) aplikasi.
+            ID token Firebase Authentication (JWT RS256) hasil sign-in Google
+            di aplikasi; klaim `aud` sama dengan project ID Firebase.
 
     RegisterRequest:
       type: object

@@ -12,7 +12,7 @@ import (
 	"github.com/jetamp/taxi-talaud/api-go/docs"
 	"github.com/jetamp/taxi-talaud/api-go/internal/config"
 	"github.com/jetamp/taxi-talaud/api-go/internal/domain"
-	"github.com/jetamp/taxi-talaud/api-go/internal/platform/googleid"
+	"github.com/jetamp/taxi-talaud/api-go/internal/platform/firebaseid"
 	"github.com/jetamp/taxi-talaud/api-go/internal/platform/httpx"
 	"github.com/jetamp/taxi-talaud/api-go/internal/platform/middleware"
 	"github.com/jetamp/taxi-talaud/api-go/internal/realtime"
@@ -39,7 +39,7 @@ type Deps struct {
 	Redis         *redis.Client
 	Hub           *realtime.Hub
 	Auth          *auth.Service
-	Google        googleid.Verifier
+	Firebase      firebaseid.Verifier
 	Geofence      *geofence.Service
 	Geocode       geocode.Geocoder
 	Trips         *trips.Service

@@ -23,13 +23,18 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
+import com.google.android.gms.tasks.Tasks
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 // Meminta ID token Google dari Credential Manager (dialog pemilih akun Android).
 // Melempar IllegalStateException dengan pesan ramah bila dibatalkan atau tidak
 // ada akun Google di perangkat.
-internal suspend fun requestGoogleIdToken(context: Context, serverClientId: String): String {
+private suspend fun requestGoogleIdToken(context: Context, serverClientId: String): String {
     val option = GetGoogleIdOption.Builder()
         // false agar akun baru (daftar) juga ditampilkan, bukan hanya yang pernah masuk.
         .setFilterByAuthorizedAccounts(false)
@@ -57,6 +62,26 @@ internal suspend fun requestGoogleIdToken(context: Context, serverClientId: Stri
         return GoogleIdTokenCredential.createFrom(credential.data).idToken
     }
     throw IllegalStateException("Kredensial Google tidak dikenali.")
+}
+
+// Menukar ID token Google dengan kredensial Firebase lalu mengembalikan ID token
+// Firebase — token inilah yang dikirim ke backend untuk diverifikasi.
+internal suspend fun requestFirebaseIdToken(context: Context, webClientId: String): String {
+    val googleIdToken = requestGoogleIdToken(context, webClientId)
+    return withContext(Dispatchers.IO) {
+        try {
+            val auth = FirebaseAuth.getInstance()
+            val credential = GoogleAuthProvider.getCredential(googleIdToken, null)
+            val result = Tasks.await(auth.signInWithCredential(credential))
+            val user = result.user ?: throw IllegalStateException("Akun Firebase tidak tersedia.")
+            Tasks.await(user.getIdToken(false)).token
+                ?: throw IllegalStateException("ID token Firebase tidak tersedia.")
+        } catch (e: IllegalStateException) {
+            throw e
+        } catch (e: Exception) {
+            throw IllegalStateException("Gagal masuk dengan Google. Coba lagi.")
+        }
+    }
 }
 
 // Pemisah "atau" dengan garis di kedua sisi, sebelum tombol Google.

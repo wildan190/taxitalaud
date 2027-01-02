@@ -229,7 +229,7 @@ fun LoginScreen(viewModel: AuthViewModel) {
                             onClick = {
                                 scope.launch {
                                     runCatching {
-                                        requestGoogleIdToken(context, BuildConfig.GOOGLE_WEB_CLIENT_ID)
+                                        requestFirebaseIdToken(context, BuildConfig.GOOGLE_WEB_CLIENT_ID)
                                     }
                                         .onSuccess { viewModel.loginWithGoogle(it) }
                                         .onFailure {

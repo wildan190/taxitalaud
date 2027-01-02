@@ -70,9 +70,10 @@ type Config struct {
 	GoogleMapsAPIKey   string
 	GoogleRoutesAPIKey string
 
-	// GoogleOAuthClientID (tipe Web) dipakai memverifikasi ID token dari Google
-	// Sign-In penumpang: klaim `aud` token harus sama dengan client ID ini.
-	GoogleOAuthClientID string
+	// FirebaseProjectID dipakai memverifikasi ID token Firebase Authentication
+	// (login Google penumpang): klaim `aud` token harus sama dengan project ID
+	// ini dan tanda tangannya dicocokkan dengan kunci publik Google.
+	FirebaseProjectID string
 
 	DocsEnabled   bool
 	DocsBasicUser string
@@ -193,9 +194,9 @@ func Load() (*Config, error) {
 	cfg.GoogleMapsAPIKey = getString("GOOGLE_MAPS_API_KEY", "")
 	cfg.GoogleRoutesAPIKey = getString("GOOGLE_ROUTES_API_KEY", "")
 
-	// Client ID OAuth (Web) untuk verifikasi Google Sign-In penumpang. Bila
+	// Proyek Firebase untuk verifikasi ID token Firebase Auth penumpang. Bila
 	// kosong, endpoint /auth/google dinonaktifkan (menolak dengan pesan jelas).
-	cfg.GoogleOAuthClientID = getString("GOOGLE_OAUTH_CLIENT_ID", "")
+	cfg.FirebaseProjectID = getString("FIREBASE_PROJECT_ID", "")
 
 	cfg.CORSAllowedOrigins = getStringSlice("CORS_ALLOWED_ORIGINS",
 		[]string{"http://localhost:3000", "http://localhost:8081"})
