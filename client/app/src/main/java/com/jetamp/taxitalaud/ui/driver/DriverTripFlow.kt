@@ -14,7 +14,7 @@ internal fun DriverViewModel.advanceTrip() {
     val next = DriverViewModel.nextStatus(trip.status) ?: return
     viewModelScope.launch {
         _state.update { it.copy(loading = true, error = null) }
-        val point = location.lastKnown()
+        val point = location.current()
         runCatching {
             repo.updateTripStatus(trip.id, next, UUID.randomUUID().toString(), point?.lat, point?.lng)
         }.onSuccess { response ->

@@ -144,18 +144,19 @@ class PassengerViewModel(
     suspend fun reverseAddress(point: GeoPoint): String =
         runCatching { repo.geoReverse(point).displayName }.getOrDefault("")
 
-    // Memakai lokasi perangkat saat ini sebagai titik jemput.
+    // Memakai titik GPS perangkat saat ini sebagai titik jemput.
     fun useMyLocationAsPickup() {
-        val known = location.lastKnown()
-        val point = known ?: TALAUD_CENTER
-        uiState.update {
-            it.copy(
-                pickup = point,
-                pickupLabel = if (known != null) "Lokasi saya" else "Pusat Melonguane",
-                estimate = null,
-                route = emptyList(),
-                error = null,
-            )
+        viewModelScope.launch {
+            val point = location.current()
+            uiState.update {
+                it.copy(
+                    pickup = point ?: TALAUD_CENTER,
+                    pickupLabel = if (point != null) "Lokasi saya" else "Pusat Melonguane",
+                    estimate = null,
+                    route = emptyList(),
+                    error = null,
+                )
+            }
         }
     }
 

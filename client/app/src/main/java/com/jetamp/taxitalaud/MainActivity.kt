@@ -1,11 +1,15 @@
 package com.jetamp.taxitalaud
 
+import android.Manifest
 import android.graphics.Color
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,6 +61,34 @@ private fun TalaudApp(authViewModel: AuthViewModel = viewModel()) {
     val authState by authViewModel.state.collectAsStateWithLifecycle()
     val current = session
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    // Izin lokasi diminta begitu pengguna masuk supaya titik jemput, posisi
+    // driver, dan heartbeat memakai GPS perangkat — bukan pusat peta.
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { granted ->
+        val allowed = granted[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            granted[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (!allowed) {
+            Toast.makeText(
+                context,
+                "Izin lokasi ditolak. Titik jemput memakai pusat kota.",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
+    LaunchedEffect(current != null) {
+        if (current != null && !AppGraph.container.location.hasPermission()) {
+            locationPermission.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
+        }
+    }
 
     // Saat layar dalam aplikasi aktif, kegagalan aksi akun (mis. ganti peran)
     // ditampilkan sebagai snackbar karena layar login tidak sedang tampil.

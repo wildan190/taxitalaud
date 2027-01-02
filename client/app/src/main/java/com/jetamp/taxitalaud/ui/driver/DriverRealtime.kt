@@ -28,7 +28,7 @@ internal fun DriverViewModel.startHeartbeat() {
     if (heartbeatJob?.isActive == true) return
     heartbeatJob = viewModelScope.launch {
         while (isActive) {
-            val point = location.lastKnown() ?: TALAUD_CENTER
+            val point = location.current() ?: TALAUD_CENTER
             runCatching { repo.sendDriverLocation(point.lat, point.lng) }
             loadOffers()
             delay(DriverViewModel.HEARTBEAT_INTERVAL_MS)

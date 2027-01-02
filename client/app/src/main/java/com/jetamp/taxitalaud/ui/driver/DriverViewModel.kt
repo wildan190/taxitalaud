@@ -81,7 +81,7 @@ class DriverViewModel(
         val target = !current.online
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
-            val point = location.lastKnown() ?: TALAUD_CENTER
+            val point = location.current() ?: TALAUD_CENTER
             runCatching { repo.setDriverOnline(target, point.lat, point.lng) }
                 .onSuccess { driver ->
                     _state.update {
@@ -106,7 +106,7 @@ class DriverViewModel(
     // Mengirim lokasi terakhir ke server (Redis Geo + heartbeat).
     fun sendLocation() {
         viewModelScope.launch {
-            val point = location.lastKnown() ?: TALAUD_CENTER
+            val point = location.current() ?: TALAUD_CENTER
             runCatching { repo.sendDriverLocation(point.lat, point.lng) }
                 .onSuccess {
                     _state.update { it.copy(info = "Lokasi diperbarui (%.5f, %.5f)".format(point.lat, point.lng)) }
