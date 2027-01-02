@@ -64,6 +64,14 @@ data class CreateTripRequest(
     @SerialName("payment_method") val paymentMethod: String = "",
     // Kode voucher diskon opsional. Kosong = tanpa potongan.
     @SerialName("voucher_code") val voucherCode: String = "",
+    // Keterangan barang untuk layanan antar paket (GoKirim).
+    @SerialName("cargo_description") val cargoDescription: String = "",
+    @SerialName("cargo_recipient_name") val cargoRecipientName: String = "",
+    @SerialName("cargo_recipient_phone") val cargoRecipientPhone: String = "",
+    // Jenis perahu untuk Charter Laut (SPEEDBOAT/KATINTING/PERAHU_TRADISIONAL/KAPAL_FERI).
+    @SerialName("boat_type") val boatType: String = "",
+    // Opt-in pemakaian poin bonus untuk memotong harga. false = poin tidak dipakai.
+    @SerialName("use_points") val usePoints: Boolean = false,
 )
 
 // Permintaan pemeriksaan kode voucher untuk sebuah tarif sebelum memesan.
@@ -106,6 +114,17 @@ data class Trip(
     // Kode voucher yang dipakai (kosong bila tanpa voucher) dan besar potongannya.
     @SerialName("voucher_code") val voucherCode: String = "",
     @SerialName("discount_idr") val discountIdr: Long = 0,
+    // Keterangan barang (GoKirim) dan jenis perahu (Charter Laut).
+    @SerialName("cargo_description") val cargoDescription: String = "",
+    @SerialName("cargo_recipient_name") val cargoRecipientName: String = "",
+    @SerialName("cargo_recipient_phone") val cargoRecipientPhone: String = "",
+    @SerialName("boat_type") val boatType: String = "",
+    // Poin bonus: yang diperoleh, yang ditukar, dan nilai potongannya.
+    @SerialName("points_earned") val pointsEarned: Long = 0,
+    @SerialName("points_redeemed") val pointsRedeemed: Long = 0,
+    @SerialName("points_discount_idr") val pointsDiscountIdr: Long = 0,
+    // Tarif penuh yang diterima driver (tanpa potongan poin/voucher).
+    @SerialName("driver_fare_idr") val driverFareIdr: Long = 0,
     val quote: Quote? = null,
     // Metode pembayaran yang dipakai pada perjalanan ini (CASH/MIDTRANS).
     @SerialName("payment_method") val paymentMethod: String = "CASH",

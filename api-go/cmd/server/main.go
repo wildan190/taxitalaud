@@ -93,6 +93,9 @@ func run() error {
 	otpRepo := postgres.NewOTPRepository(db)
 	announcementRepo := postgres.NewAnnouncementRepository(db)
 	voucherRepo := postgres.NewVoucherRepository(db)
+	walletRepo := postgres.NewWalletRepository(db)
+	topUpRepo := postgres.NewTopUpRepository(db)
+	pointRepo := postgres.NewPointRepository(db)
 	auditRepo := postgres.NewAuditRepository(db)
 	idempotencyStore := postgres.NewIdempotencyStore(db)
 	deviceTokens := postgres.NewDeviceTokenStore(db)
@@ -136,9 +139,16 @@ func run() error {
 
 	geofenceService := geofence.New(geofenceRepo, clock, 0)
 
-	// Geocoding alamat Nominatim: mengubah alamat <-> koordinat agar pengguna
-	// tidak perlu mengisi latitude/longitude.
-	geocodeClient := geocode.New(cfg.GeocodeBaseURL, "taxi-talaud-api", log)
+	// Geocoding alamat: Google Maps dipakai lebih dahulu bila API key tersedia,
+	// lalu jatuh ke Nominatim (gratis) sebagai cadangan agar layanan tetap hidup
+	// meski kuota Google habis. Pengguna tetap hanya mengetik alamat, bukan
+	// koordinat.
+	nominatim := geocode.New(cfg.GeocodeBaseURL, "taxi-talaud-api", log)
+	var geocoder geocode.Geocoder = nominatim
+	if cfg.GoogleMapsEnabled && strings.TrimSpace(cfg.GoogleMapsAPIKey) != "" {
+		geocoder = geocode.NewChain(geocode.NewGoogle(cfg.GoogleMapsAPIKey, log), nominatim, log)
+		log.Info("geocoding memakai Google Maps dengan cadangan Nominatim")
+	}
 
 	dispatchService := dispatch.New(tripRepo, geoIndex, offerStore, lockStore, publisher, clock, dispatch.Options{
 		SearchRadiusKM: cfg.DispatchSearchRadiusKM,
@@ -147,14 +157,21 @@ func run() error {
 		OfferTTL:       cfg.DispatchOfferTTL,
 	})
 
-	// Perutean jalan OSRM: bila aktif, jarak/durasi mengikuti jaringan jalan;
-	// bila tidak, layanan trips jatuh ke perkiraan garis lurus × road factor.
+	// Perutean jalan: Google Routes dipakai lebih dahulu bila API key tersedia,
+	// lalu jatuh ke OSRM (gratis). Bila keduanya tidak aktif, layanan trips
+	// memakai perkiraan garis lurus × road factor.
 	var router trips.Router
 	if cfg.RoutingEnabled {
-		router = routing.NewOSRM(cfg.OSRMBaseURL, log)
+		osrm := routing.NewOSRM(cfg.OSRMBaseURL, log)
+		if cfg.GoogleMapsEnabled && strings.TrimSpace(cfg.GoogleRoutesAPIKey) != "" {
+			router = routing.NewChain(routing.NewGoogleRoutes(cfg.GoogleRoutesAPIKey, log), osrm, log)
+			log.Info("perutean memakai Google Routes dengan cadangan OSRM")
+		} else {
+			router = osrm
+		}
 	}
 
-	tripsService := trips.New(tripRepo, pricingRepo, paymentRepo, users, driverRepo, voucherRepo, geofenceService, dispatchService, publisher, clock, trips.Options{
+	tripsService := trips.New(tripRepo, pricingRepo, paymentRepo, users, driverRepo, voucherRepo, walletRepo, pointRepo, geofenceService, dispatchService, publisher, clock, trips.Options{
 		RoadFactor:      cfg.RoadFactor,
 		AverageSpeedKMH: cfg.AverageSpeedKMH,
 		Router:          router,
@@ -170,7 +187,7 @@ func run() error {
 
 	// Layanan pembayaran Midtrans: kredensial dari environment dipakai sebagai
 	// cadangan saat kredensial yang diisi admin pada database masih kosong.
-	paymentService := payment.New(tripRepo, paymentRepo, payment.Options{
+	paymentService := payment.New(tripRepo, paymentRepo, topUpRepo, walletRepo, users, payment.Options{
 		ServerKey:    cfg.MidtransServerKey,
 		ClientKey:    cfg.MidtransClientKey,
 		IsProduction: cfg.MidtransIsProduction,
@@ -187,7 +204,7 @@ func run() error {
 		Hub:           hub,
 		Auth:          authService,
 		Geofence:      geofenceService,
-		Geocode:       geocodeClient,
+		Geocode:       geocoder,
 		Trips:         tripsService,
 		Drivers:       driversService,
 		Admin:         adminService,
@@ -195,6 +212,7 @@ func run() error {
 		POIs:          poiRepo,
 		Announcements: announcementRepo,
 		Vouchers:      voucherRepo,
+		Points:        pointRepo,
 		Devices:       deviceTokens,
 		Idempotency:   idempotencyStore,
 		RateLimiter:   rateLimiter,

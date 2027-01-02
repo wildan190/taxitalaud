@@ -43,11 +43,12 @@ type registerRequest struct {
 	// Role opsional: PASSENGER (bawaan) atau DRIVER.
 	Role   string `json:"role"`
 	Driver *struct {
-		LicenseNumber string `json:"license_number"`
-		VehicleType   string `json:"vehicle_type"`
-		VehiclePlate  string `json:"vehicle_plate"`
-		VehicleBrand  string `json:"vehicle_brand"`
-		VehicleColor  string `json:"vehicle_color"`
+		LicenseNumber    string `json:"license_number"`
+		VehicleType      string `json:"vehicle_type"`
+		VehiclePlate     string `json:"vehicle_plate"`
+		VehicleBrand     string `json:"vehicle_brand"`
+		VehicleColor     string `json:"vehicle_color"`
+		CanServeDelivery bool   `json:"can_serve_delivery"`
 	} `json:"driver"`
 }
 
@@ -80,11 +81,12 @@ func (s *server) register(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		input.Driver = &auth.RegisterDriverInput{
-			LicenseNumber: req.Driver.LicenseNumber,
-			VehicleType:   vehicle,
-			VehiclePlate:  req.Driver.VehiclePlate,
-			VehicleBrand:  req.Driver.VehicleBrand,
-			VehicleColor:  req.Driver.VehicleColor,
+			LicenseNumber:    req.Driver.LicenseNumber,
+			VehicleType:      vehicle,
+			VehiclePlate:     req.Driver.VehiclePlate,
+			VehicleBrand:     req.Driver.VehicleBrand,
+			VehicleColor:     req.Driver.VehicleColor,
+			CanServeDelivery: req.Driver.CanServeDelivery,
 		}
 	}
 

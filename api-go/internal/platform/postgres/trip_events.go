@@ -69,7 +69,14 @@ func (r *TripRepository) Earnings(ctx context.Context, driverID string, day time
 		switch trip.Status {
 		case domain.TripCompleted:
 			earnings.CompletedTrips++
-			earnings.TotalFareIDR += trip.FareIDR
+			// Driver menerima tarif penuh (driver_fare_idr). Potongan poin
+			// hanya mengurangi yang dibayar penumpang. Untuk trip lama yang
+			// belum memiliki driver_fare_idr, pakai fare_idr.
+			payout := trip.DriverFareIDR
+			if payout <= 0 {
+				payout = trip.FareIDR
+			}
+			earnings.TotalFareIDR += payout
 		case domain.TripCancelled:
 			earnings.CancelledTrips++
 		}

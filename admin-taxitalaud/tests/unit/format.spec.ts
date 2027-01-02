@@ -13,6 +13,8 @@ import {
   poiCategoryLabel,
   severityColor,
   severityLabel,
+  topUpStatusColor,
+  topUpStatusLabel,
   tripStatusColor,
   tripStatusLabel,
   vehicleTypeLabel,
@@ -147,5 +149,21 @@ describe('label & warna voucher', () => {
   it('meringkas nilai potongan voucher', () => {
     expect(voucherValueLabel({ discount_type: 'PERCENT', discount_value: 20 })).toBe('20%')
     expect(voucherValueLabel({ discount_type: 'AMOUNT', discount_value: 15000 })).toBe('Rp 15.000')
+  })
+})
+
+describe('label & warna status top-up', () => {
+  it('menerjemahkan status top-up ke Bahasa Indonesia', () => {
+    expect(topUpStatusLabel('PENDING')).toBe('Menunggu')
+    expect(topUpStatusLabel('PAID')).toBe('Berhasil')
+    expect(topUpStatusLabel('FAILED')).toBe('Gagal')
+    expect(topUpStatusLabel('TIDAK_DIKENAL')).toBe('-')
+  })
+
+  it('memetakan status top-up ke warna badge', () => {
+    expect(topUpStatusColor('PENDING')).toBe('warning')
+    expect(topUpStatusColor('PAID')).toBe('success')
+    expect(topUpStatusColor('FAILED')).toBe('error')
+    expect(topUpStatusColor('TIDAK_DIKENAL')).toBe('neutral')
   })
 })

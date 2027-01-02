@@ -26,6 +26,7 @@ const confirmDialog = useConfirm()
 const form = reactive({
   cash_active: true,
   midtrans_active: false,
+  wallet_active: false,
   midtrans_server_key: '',
   midtrans_client_key: '',
   midtrans_merchant_id: '',
@@ -56,6 +57,7 @@ function syncForm(settings?: PaymentSettings | null) {
   if (!settings) return
   form.cash_active = settings.cash_active
   form.midtrans_active = settings.midtrans_active
+  form.wallet_active = settings.wallet_active
   form.midtrans_server_key = settings.midtrans_server_key ?? ''
   form.midtrans_client_key = settings.midtrans_client_key ?? ''
   form.midtrans_merchant_id = settings.midtrans_merchant_id ?? ''
@@ -70,6 +72,7 @@ const activeMethods = computed(() => {
   const methods: string[] = []
   if (form.cash_active) methods.push('Tunai')
   if (form.midtrans_active) methods.push('Midtrans')
+  if (form.wallet_active) methods.push('Dompet')
   return methods
 })
 
@@ -79,6 +82,7 @@ const dirty = computed(() => {
   if (!current) return false
   return form.cash_active !== current.cash_active
     || form.midtrans_active !== current.midtrans_active
+    || form.wallet_active !== current.wallet_active
     || form.midtrans_server_key.trim() !== (current.midtrans_server_key ?? '')
     || form.midtrans_client_key.trim() !== (current.midtrans_client_key ?? '')
     || form.midtrans_merchant_id.trim() !== (current.midtrans_merchant_id ?? '')
@@ -87,7 +91,7 @@ const dirty = computed(() => {
 
 /** Validasi isian sebelum dikirim. */
 function validate(): string | null {
-  if (!form.cash_active && !form.midtrans_active) {
+  if (!form.cash_active && !form.midtrans_active && !form.wallet_active) {
     return 'Minimal satu metode pembayaran harus aktif.'
   }
   if (form.midtrans_active) {
@@ -116,6 +120,7 @@ async function save() {
     const updated = await api.updatePaymentSettings({
       cash_active: form.cash_active,
       midtrans_active: form.midtrans_active,
+      wallet_active: form.wallet_active,
       midtrans_server_key: form.midtrans_server_key.trim(),
       midtrans_client_key: form.midtrans_client_key.trim(),
       midtrans_merchant_id: form.midtrans_merchant_id.trim(),
@@ -204,6 +209,7 @@ async function save() {
         <PaymentMethodToggles
           v-model:cash="form.cash_active"
           v-model:midtrans="form.midtrans_active"
+          v-model:wallet="form.wallet_active"
         />
 
         <!-- Kredensial Midtrans -->

@@ -23,10 +23,10 @@ val hasReleaseSigning = listOf(
 
 // Versi aplikasi dapat ditimpa lewat opsi Gradle -PappVersionName / -PappVersionCode.
 // .github/workflows/android-release.yml mengisinya dari nama tag rilis sehingga
-// versionName APK selalu sama dengan tag (mis. tag `v1.4.0` -> "1.4.0" / 10400).
+// versionName APK selalu sama dengan tag (mis. tag `v1.9.0` -> "1.9.0" / 10900).
 // Nilai baku di bawah hanya dipakai untuk build lokal / tanpa tag.
-val appVersionName = (findProperty("appVersionName") as String?) ?: "1.4.0"
-val appVersionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 10_400
+val appVersionName = (findProperty("appVersionName") as String?) ?: "1.9.0"
+val appVersionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 10_900
 
 android {
     namespace = "com.jetamp.taxitalaud"

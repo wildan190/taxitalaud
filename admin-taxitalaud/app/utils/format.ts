@@ -9,6 +9,7 @@ import type {
   DriverStatus,
   PaymentMethod,
   PoiCategory,
+  TopUpStatus,
   TripStatus,
   VehicleType,
   Voucher
@@ -301,4 +302,32 @@ export function discountTypeColor(type?: DiscountType | string | null): 'neutral
 export function voucherValueLabel(voucher: Pick<Voucher, 'discount_type' | 'discount_value'>): string {
   if (voucher.discount_type === 'PERCENT') return `${voucher.discount_value}%`
   return formatRupiah(voucher.discount_value)
+}
+
+/** Label Bahasa Indonesia untuk status top-up saldo dompet. */
+export function topUpStatusLabel(status?: TopUpStatus | string | null): string {
+  switch (status) {
+    case 'PENDING':
+      return 'Menunggu'
+    case 'PAID':
+      return 'Berhasil'
+    case 'FAILED':
+      return 'Gagal'
+    default:
+      return '-'
+  }
+}
+
+/** Warna badge Nuxt UI untuk status top-up saldo dompet. */
+export function topUpStatusColor(status?: TopUpStatus | string | null): 'neutral' | 'info' | 'warning' | 'success' | 'error' {
+  switch (status) {
+    case 'PENDING':
+      return 'warning'
+    case 'PAID':
+      return 'success'
+    case 'FAILED':
+      return 'error'
+    default:
+      return 'neutral'
+  }
 }

@@ -22,6 +22,7 @@ import com.jetamp.taxitalaud.data.model.OtpRequestResponse
 import com.jetamp.taxitalaud.data.model.OtpVerifyBody
 import com.jetamp.taxitalaud.data.model.PaymentIntentResponse
 import com.jetamp.taxitalaud.data.model.PoiPage
+import com.jetamp.taxitalaud.data.model.PointPage
 import com.jetamp.taxitalaud.data.model.RatingBody
 import com.jetamp.taxitalaud.data.model.RatingResponse
 import com.jetamp.taxitalaud.data.model.RefreshBody
@@ -29,12 +30,17 @@ import com.jetamp.taxitalaud.data.model.RegisterDeviceBody
 import com.jetamp.taxitalaud.data.model.RegisterRequest
 import com.jetamp.taxitalaud.data.model.RouteResponse
 import com.jetamp.taxitalaud.data.model.SwitchRoleBody
+import com.jetamp.taxitalaud.data.model.TopUp
+import com.jetamp.taxitalaud.data.model.TopUpIntent
+import com.jetamp.taxitalaud.data.model.TopUpPage
+import com.jetamp.taxitalaud.data.model.TopUpRequest
 import com.jetamp.taxitalaud.data.model.TripPage
 import com.jetamp.taxitalaud.data.model.TripResponse
 import com.jetamp.taxitalaud.data.model.TripStatusBody
 import com.jetamp.taxitalaud.data.model.UnregisterDeviceBody
 import com.jetamp.taxitalaud.data.model.VoucherPreviewRequest
 import com.jetamp.taxitalaud.data.model.VoucherPreviewResponse
+import com.jetamp.taxitalaud.data.model.WalletBalance
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.HTTP
@@ -171,6 +177,33 @@ interface TalaudApi {
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body body: TripStatusBody,
     ): TripResponse
+
+    // --- Dompet (OrangePay, penumpang) ---
+    // Saldo dompet penumpang yang sedang masuk.
+    @GET("api/v1/wallet")
+    suspend fun getWallet(): WalletBalance
+
+    // Riwayat top-up saldo dompet (terbaru lebih dulu).
+    @GET("api/v1/wallet/topups")
+    suspend fun listTopUps(
+        @Query("limit") limit: Int? = null,
+        @Query("offset") offset: Int? = null,
+    ): TopUpPage
+
+    // Membuat intent top-up saldo lewat Midtrans Snap.
+    @POST("api/v1/wallet/topups")
+    suspend fun createTopUp(@Body body: TopUpRequest): TopUpIntent
+
+    // Detail satu top-up (dipakai untuk memeriksa status setelah pembayaran).
+    @GET("api/v1/wallet/topups/{topUpId}")
+    suspend fun getTopUp(@Path("topUpId") topUpId: String): TopUp
+
+    // Riwayat mutasi poin bonus penumpang (terbaru lebih dulu).
+    @GET("api/v1/wallet/points/history")
+    suspend fun listPoints(
+        @Query("limit") limit: Int? = null,
+        @Query("offset") offset: Int? = null,
+    ): PointPage
 
     // --- Driver ---
     @GET("api/v1/driver/me")

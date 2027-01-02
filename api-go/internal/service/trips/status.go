@@ -99,6 +99,9 @@ func (s *Service) transition(ctx context.Context, trip *domain.Trip, actor Actor
 		trip.StartedAt = &now
 	case domain.TripCompleted:
 		trip.CompletedAt = &now
+		// Poin bonus dihitung saat perjalanan selesai: 10 poin per kelipatan
+		// Rp10.000 tarif yang dibayar penumpang.
+		trip.PointsEarned = domain.EarnedPoints(trip.FareIDR)
 	case domain.TripCancelled:
 		trip.CancelledAt = &now
 		trip.CancelReason = reason
@@ -122,12 +125,38 @@ func (s *Service) transition(ctx context.Context, trip *domain.Trip, actor Actor
 		Payload:    payload,
 	})
 
-	if next == domain.TripCompleted && trip.DriverID != "" {
-		_ = s.drivers.IncrementTrips(ctx, trip.DriverID)
+	if next == domain.TripCompleted {
+		if trip.DriverID != "" {
+			_ = s.drivers.IncrementTrips(ctx, trip.DriverID)
+		}
+		// Kreditkan poin ke saldo penumpang. Bersifat best-effort: status trip
+		// sudah tersimpan, jadi kegagalan di sini tidak membatalkan perjalanan.
+		s.awardPoints(ctx, trip)
+	}
+
+	// Perjalanan berbayar saldo dompet dikembalikan penuh saat dibatalkan,
+	// karena saldo sudah dipotong sejak pesanan dibuat.
+	if next == domain.TripCancelled {
+		if trip.PaymentMethod == domain.PaymentMethodWallet {
+			_, _ = s.wallets.Credit(ctx, trip.PassengerID, trip.FareIDR)
+		}
+		// Poin yang sempat dipakai saat memesan dikembalikan agar tidak hangus.
+		if trip.PointsRedeemed > 0 && s.points != nil {
+			_, _ = s.points.Credit(ctx, trip.PassengerID, trip.PointsRedeemed, trip.ID, domain.PointReasonCancelRefund)
+		}
 	}
 
 	s.publish(ctx, trip, actor)
 	return trip, nil
+}
+
+// awardPoints mengkreditkan poin bonus perjalanan ke saldo penumpang. Poin yang
+// diperoleh sudah dihitung dan disimpan pada trip sebelum pemanggilan ini.
+func (s *Service) awardPoints(ctx context.Context, trip *domain.Trip) {
+	if s.points == nil || trip.PassengerID == "" || trip.PointsEarned <= 0 {
+		return
+	}
+	_, _ = s.points.Credit(ctx, trip.PassengerID, trip.PointsEarned, trip.ID, domain.PointReasonTripBonus)
 }
 
 // publish menyebarkan pembaruan trip ke seluruh pihak terkait.

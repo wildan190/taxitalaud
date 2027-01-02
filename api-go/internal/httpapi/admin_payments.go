@@ -21,13 +21,14 @@ func (s *server) adminPaymentSettings(w http.ResponseWriter, r *http.Request) {
 type adminPaymentSettingsBody struct {
 	CashActive         *bool  `json:"cash_active"`
 	MidtransActive     *bool  `json:"midtrans_active"`
+	WalletActive       *bool  `json:"wallet_active"`
 	MidtransServerKey  string `json:"midtrans_server_key"`
 	MidtransClientKey  string `json:"midtrans_client_key"`
 	MidtransMerchantID string `json:"midtrans_merchant_id"`
 	MidtransMode       string `json:"midtrans_mode"`
 }
 
-// adminUpdatePaymentSettings menyimpan konfigurasi pembayaran (midtrans & tunai).
+// adminUpdatePaymentSettings menyimpan konfigurasi pembayaran (tunai, Midtrans, dompet).
 func (s *server) adminUpdatePaymentSettings(w http.ResponseWriter, r *http.Request) {
 	var body adminPaymentSettingsBody
 	if err := httpx.Decode(r, &body); err != nil {
@@ -51,10 +52,15 @@ func (s *server) adminUpdatePaymentSettings(w http.ResponseWriter, r *http.Reque
 	if body.MidtransActive != nil {
 		midtrans = *body.MidtransActive
 	}
+	wallet := false
+	if body.WalletActive != nil {
+		wallet = *body.WalletActive
+	}
 
 	updated, err := s.deps.Admin.UpdatePaymentSettings(r.Context(), adminActor(r), &domain.PaymentSettings{
 		CashActive:         cash,
 		MidtransActive:     midtrans,
+		WalletActive:       wallet,
 		MidtransServerKey:  body.MidtransServerKey,
 		MidtransClientKey:  body.MidtransClientKey,
 		MidtransMerchantID: body.MidtransMerchantID,

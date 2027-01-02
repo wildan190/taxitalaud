@@ -77,20 +77,21 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (Session, erro
 			return Session{}, domain.ErrValidation("data kendaraan wajib diisi untuk pendaftaran driver")
 		}
 		if !in.Driver.VehicleType.Valid() {
-			return Session{}, domain.ErrValidation("jenis kendaraan harus TAXI atau OJEK")
+			return Session{}, domain.ErrValidation("jenis kendaraan tidak dikenal")
 		}
 		if strings.TrimSpace(in.Driver.LicenseNumber) == "" || strings.TrimSpace(in.Driver.VehiclePlate) == "" {
 			return Session{}, domain.ErrValidation("nomor SIM dan plat kendaraan wajib diisi")
 		}
 		driver = &domain.Driver{
-			FullName:      fullName,
-			Phone:         phone,
-			LicenseNumber: strings.TrimSpace(in.Driver.LicenseNumber),
-			VehicleType:   in.Driver.VehicleType,
-			VehiclePlate:  strings.TrimSpace(in.Driver.VehiclePlate),
-			VehicleBrand:  strings.TrimSpace(in.Driver.VehicleBrand),
-			VehicleColor:  strings.TrimSpace(in.Driver.VehicleColor),
-			Status:        domain.DriverStatusPending,
+			FullName:         fullName,
+			Phone:            phone,
+			LicenseNumber:    strings.TrimSpace(in.Driver.LicenseNumber),
+			VehicleType:      in.Driver.VehicleType,
+			VehiclePlate:     strings.TrimSpace(in.Driver.VehiclePlate),
+			VehicleBrand:     strings.TrimSpace(in.Driver.VehicleBrand),
+			VehicleColor:     strings.TrimSpace(in.Driver.VehicleColor),
+			CanServeDelivery: in.Driver.CanServeDelivery,
+			Status:           domain.DriverStatusPending,
 		}
 	}
 

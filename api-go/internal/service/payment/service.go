@@ -28,6 +28,8 @@ type Intent struct {
 	Provider    string
 	Token       string
 	RedirectURL string
+	// TopUpID diisi khusus untuk niat top-up saldo dompet; kosong untuk trip.
+	TopUpID string
 }
 
 // Options memuat konfigurasi layanan pembayaran.
@@ -48,6 +50,9 @@ type Options struct {
 type Service struct {
 	trips    domain.TripRepository
 	payments domain.PaymentSettingsRepository
+	topups   domain.TopUpRepository
+	wallets  domain.WalletRepository
+	users    domain.UserRepository
 	snap     SnapClientFactory
 	clock    domain.Clock
 	log      *slog.Logger
@@ -58,6 +63,9 @@ type Service struct {
 func New(
 	trips domain.TripRepository,
 	payments domain.PaymentSettingsRepository,
+	topups domain.TopUpRepository,
+	wallets domain.WalletRepository,
+	users domain.UserRepository,
 	opts Options,
 ) *Service {
 	if opts.Logger == nil {
@@ -70,8 +78,8 @@ func New(
 		opts.Clock = domain.SystemClock{}
 	}
 	return &Service{
-		trips: trips, payments: payments, snap: opts.Snap,
-		clock: opts.Clock, log: opts.Logger, opts: opts,
+		trips: trips, payments: payments, topups: topups, wallets: wallets, users: users,
+		snap: opts.Snap, clock: opts.Clock, log: opts.Logger, opts: opts,
 	}
 }
 
@@ -139,14 +147,20 @@ func (s *Service) ProcessNotification(ctx context.Context, n Notification) error
 		return domain.ErrUnauthorized("signature notifikasi Midtrans tidak valid")
 	}
 
-	trip, err := s.trips.ByPaymentOrderID(ctx, n.OrderID)
-	if err != nil {
-		return err
-	}
 	status, ok := MapTransactionStatus(n.TransactionStatus, n.FraudStatus)
 	if !ok {
 		// Status tak dikenal diabaikan agar webhook tidak dianggap gagal.
 		return nil
+	}
+
+	// Order top-up saldo dompet memakai awalan khusus; sisanya adalah trip.
+	if strings.HasPrefix(n.OrderID, topUpOrderPrefix) {
+		return s.processTopUpNotification(ctx, n, status)
+	}
+
+	trip, err := s.trips.ByPaymentOrderID(ctx, n.OrderID)
+	if err != nil {
+		return err
 	}
 	if trip.PaymentStatus == status || trip.PaymentStatus.IsFinal() {
 		// Tidak ada perubahan, atau status sudah final dan tidak boleh diubah.

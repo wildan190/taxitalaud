@@ -22,6 +22,7 @@ import com.jetamp.taxitalaud.data.model.OtpRequestResponse
 import com.jetamp.taxitalaud.data.model.OtpVerifyBody
 import com.jetamp.taxitalaud.data.model.PaymentIntentResponse
 import com.jetamp.taxitalaud.data.model.PoiPage
+import com.jetamp.taxitalaud.data.model.PointPage
 import com.jetamp.taxitalaud.data.model.RatingBody
 import com.jetamp.taxitalaud.data.model.RatingResponse
 import com.jetamp.taxitalaud.data.model.RefreshBody
@@ -30,12 +31,17 @@ import com.jetamp.taxitalaud.data.model.RegisterDriverRequest
 import com.jetamp.taxitalaud.data.model.RegisterRequest
 import com.jetamp.taxitalaud.data.model.RouteResponse
 import com.jetamp.taxitalaud.data.model.SwitchRoleBody
+import com.jetamp.taxitalaud.data.model.TopUp
+import com.jetamp.taxitalaud.data.model.TopUpIntent
+import com.jetamp.taxitalaud.data.model.TopUpPage
+import com.jetamp.taxitalaud.data.model.TopUpRequest
 import com.jetamp.taxitalaud.data.model.TripPage
 import com.jetamp.taxitalaud.data.model.TripResponse
 import com.jetamp.taxitalaud.data.model.TripStatusBody
 import com.jetamp.taxitalaud.data.model.UnregisterDeviceBody
 import com.jetamp.taxitalaud.data.model.VoucherPreviewRequest
 import com.jetamp.taxitalaud.data.model.VoucherPreviewResponse
+import com.jetamp.taxitalaud.data.model.WalletBalance
 import com.jetamp.taxitalaud.data.remote.ApiException
 import com.jetamp.taxitalaud.data.remote.TalaudApi
 import com.jetamp.taxitalaud.data.remote.toApiException
@@ -155,6 +161,25 @@ class TalaudRepository(
         lat: Double? = null,
         lng: Double? = null,
     ): TripResponse = call { api.updateTripStatus(tripId, idempotencyKey, TripStatusBody(status, lat, lng)) }
+
+    // --- Dompet (OrangePay) ---
+    // Saldo dompet penumpang yang sedang masuk.
+    suspend fun wallet(): WalletBalance = call { api.getWallet() }
+
+    // Riwayat top-up saldo dompet (terbaru lebih dulu).
+    suspend fun topUps(limit: Int = 20, offset: Int = 0): TopUpPage =
+        call { api.listTopUps(limit = limit, offset = offset) }
+
+    // Membuat intent top-up saldo (Midtrans Snap) untuk nominal tertentu.
+    suspend fun createTopUp(amountIdr: Long): TopUpIntent =
+        call { api.createTopUp(TopUpRequest(amountIdr)) }
+
+    // Detail satu top-up untuk memeriksa statusnya setelah pembayaran.
+    suspend fun topUp(topUpId: String): TopUp = call { api.getTopUp(topUpId) }
+
+    // Riwayat mutasi poin bonus penumpang (terbaru lebih dulu).
+    suspend fun points(limit: Int = 20, offset: Int = 0): PointPage =
+        call { api.listPoints(limit = limit, offset = offset) }
 
     // --- Driver ---
     suspend fun driverMe(): Driver = call { api.driverMe() }

@@ -13,10 +13,12 @@ const (
 	PaymentMethodCash PaymentMethod = "CASH"
 	// PaymentMethodMidtrans dibayar daring melalui Midtrans.
 	PaymentMethodMidtrans PaymentMethod = "MIDTRANS"
+	// PaymentMethodWallet dibayar memakai saldo dompet penumpang.
+	PaymentMethodWallet PaymentMethod = "WALLET"
 )
 
 // AllPaymentMethods memuat seluruh metode pembayaran yang didukung.
-var AllPaymentMethods = []PaymentMethod{PaymentMethodCash, PaymentMethodMidtrans}
+var AllPaymentMethods = []PaymentMethod{PaymentMethodCash, PaymentMethodMidtrans, PaymentMethodWallet}
 
 // Valid melaporkan apakah metode pembayaran dikenal.
 func (m PaymentMethod) Valid() bool {
@@ -32,7 +34,7 @@ func (m PaymentMethod) Valid() bool {
 func ParsePaymentMethod(raw string) (PaymentMethod, error) {
 	value := PaymentMethod(strings.ToUpper(strings.TrimSpace(raw)))
 	if !value.Valid() {
-		return "", ErrValidation("metode pembayaran harus CASH atau MIDTRANS")
+		return "", ErrValidation("metode pembayaran harus CASH, MIDTRANS, atau WALLET")
 	}
 	return value, nil
 }
@@ -99,6 +101,7 @@ func (s PaymentStatus) IsFinal() bool {
 type PaymentSettings struct {
 	CashActive         bool
 	MidtransActive     bool
+	WalletActive       bool
 	MidtransServerKey  string
 	MidtransClientKey  string
 	MidtransMerchantID string
@@ -110,6 +113,9 @@ type PaymentSettings struct {
 // Methods mengembalikan metode pembayaran yang aktif sesuai urutan tampilan.
 func (p PaymentSettings) Methods() []PaymentMethod {
 	methods := make([]PaymentMethod, 0, len(AllPaymentMethods))
+	if p.WalletActive {
+		methods = append(methods, PaymentMethodWallet)
+	}
 	if p.CashActive {
 		methods = append(methods, PaymentMethodCash)
 	}
@@ -126,6 +132,8 @@ func (p PaymentSettings) Allow(method PaymentMethod) bool {
 		return p.CashActive
 	case PaymentMethodMidtrans:
 		return p.MidtransActive
+	case PaymentMethodWallet:
+		return p.WalletActive
 	default:
 		return false
 	}
@@ -133,7 +141,7 @@ func (p PaymentSettings) Allow(method PaymentMethod) bool {
 
 // Validate memastikan konfigurasi pembayaran konsisten sebelum disimpan.
 func (p PaymentSettings) Validate() error {
-	if !p.CashActive && !p.MidtransActive {
+	if !p.CashActive && !p.MidtransActive && !p.WalletActive {
 		return ErrValidation("minimal satu metode pembayaran harus aktif")
 	}
 	if !p.MidtransMode.Valid() {

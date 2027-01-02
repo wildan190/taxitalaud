@@ -32,6 +32,7 @@ func (s *Service) UpdatePaymentSettings(ctx context.Context, actor Actor, settin
 	s.record(ctx, actor, "payment.update", "payment", "settings", nil, map[string]any{
 		"cash_active":     updated.CashActive,
 		"midtrans_active": updated.MidtransActive,
+		"wallet_active":   updated.WalletActive,
 		"midtrans_mode":   string(updated.MidtransMode),
 	})
 	return updated, nil

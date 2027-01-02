@@ -30,6 +30,17 @@ type tripDTO struct {
 	FareIDR        int64                `json:"fare_idr"`
 	VoucherCode    string               `json:"voucher_code,omitempty"`
 	DiscountIDR    int64                `json:"discount_idr"`
+	// Detail layanan: keterangan barang (GoKirim) dan jenis perahu (Charter Laut).
+	CargoDescription    string `json:"cargo_description,omitempty"`
+	CargoRecipientName  string `json:"cargo_recipient_name,omitempty"`
+	CargoRecipientPhone string `json:"cargo_recipient_phone,omitempty"`
+	BoatType            string `json:"boat_type,omitempty"`
+	// Poin bonus: diperoleh saat selesai, dipakai saat memesan.
+	PointsEarned      int64 `json:"points_earned"`
+	PointsRedeemed    int64 `json:"points_redeemed"`
+	PointsDiscountIDR int64 `json:"points_discount_idr"`
+	// DriverFareIDR adalah tarif penuh untuk driver (tidak dikurangi poin).
+	DriverFareIDR int64                `json:"driver_fare_idr"`
 	Quote          domain.Quote         `json:"quote"`
 	PaymentMethod  domain.PaymentMethod `json:"payment_method"`
 	PaymentStatus  domain.PaymentStatus `json:"payment_status"`
@@ -92,6 +103,14 @@ func toTripDTO(trip *domain.Trip) tripDTO {
 		FareIDR:        trip.FareIDR,
 		VoucherCode:    trip.VoucherCode,
 		DiscountIDR:    trip.DiscountIDR,
+		CargoDescription:    trip.CargoDescription,
+		CargoRecipientName:  trip.CargoRecipientName,
+		CargoRecipientPhone: trip.CargoRecipientPhone,
+		BoatType:            trip.BoatType,
+		PointsEarned:        trip.PointsEarned,
+		PointsRedeemed:      trip.PointsRedeemed,
+		PointsDiscountIDR:   trip.PointsDiscountIDR,
+		DriverFareIDR:       trip.DriverFareIDR,
 		Quote:          trip.Quote,
 		PaymentMethod:  trip.PaymentMethod,
 		PaymentStatus:  trip.PaymentStatus,

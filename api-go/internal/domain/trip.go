@@ -96,10 +96,25 @@ type Trip struct {
 	FareIDR        int64         `json:"fare_idr"`
 	// VoucherCode dan DiscountIDR mencatat potongan voucher yang dipakai pada
 	// perjalanan ini. Kosong/0 berarti tanpa voucher.
-	VoucherCode    string        `json:"voucher_code,omitempty"`
-	DiscountIDR    int64         `json:"discount_idr"`
-	Quote          Quote         `json:"quote"`
-	PaymentMethod  PaymentMethod `json:"payment_method"`
+	VoucherCode string `json:"voucher_code,omitempty"`
+	DiscountIDR int64  `json:"discount_idr"`
+	// CargoDescription, CargoRecipientName, dan CargoRecipientPhone mencatat
+	// keterangan barang untuk layanan antar paket (GoKirim).
+	CargoDescription    string `json:"cargo_description,omitempty"`
+	CargoRecipientName  string `json:"cargo_recipient_name,omitempty"`
+	CargoRecipientPhone string `json:"cargo_recipient_phone,omitempty"`
+	// BoatType adalah jenis perahu pilihan untuk layanan charter laut.
+	BoatType string `json:"boat_type,omitempty"`
+	// Poin: PointsEarned diperoleh saat perjalanan selesai, PointsRedeemed
+	// dipakai otomatis saat memesan, dan PointsDiscountIDR adalah potongannya.
+	PointsEarned      int64 `json:"points_earned"`
+	PointsRedeemed    int64 `json:"points_redeemed"`
+	PointsDiscountIDR int64 `json:"points_discount_idr"`
+	// DriverFareIDR adalah tarif penuh yang menjadi hak driver (tanpa potongan
+	// poin). FareIDR adalah jumlah yang benar-benar dibayar penumpang.
+	DriverFareIDR int64         `json:"driver_fare_idr"`
+	Quote         Quote         `json:"quote"`
+	PaymentMethod PaymentMethod `json:"payment_method"`
 	// PaymentOrderID dan PaymentToken adalah jejak transaksi Midtrans Snap
 	// untuk trip ini; PaymentStatus merangkum hasilnya. Dua field pertama
 	// bersifat internal dan tidak pernah dikirim ke klien.

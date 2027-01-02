@@ -51,6 +51,14 @@ type createTripBody struct {
 	VehicleType    string          `json:"vehicle_type"`
 	PaymentMethod  string          `json:"payment_method"`
 	VoucherCode    string          `json:"voucher_code"`
+	// Detail layanan: keterangan barang untuk GoKirim dan jenis perahu untuk
+	// Charter Laut.
+	CargoDescription    string `json:"cargo_description"`
+	CargoRecipientName  string `json:"cargo_recipient_name"`
+	CargoRecipientPhone string `json:"cargo_recipient_phone"`
+	BoatType            string `json:"boat_type"`
+	// UsePoints: penumpang memilih memakai poin bonus untuk memotong harga.
+	UsePoints bool `json:"use_points"`
 }
 
 // createTrip membuat pesanan perjalanan baru lalu menawarkannya ke driver.
@@ -76,13 +84,18 @@ func (s *server) createTrip(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	trip, offered, err := s.deps.Trips.Create(r.Context(), authUser(r).ID, trips.CreateInput{
-		Pickup:         body.Pickup,
-		Dropoff:        body.Dropoff,
-		PickupAddress:  body.PickupAddress,
-		DropoffAddress: body.DropoffAddress,
-		VehicleType:    vehicle,
-		PaymentMethod:  paymentMethod,
-		VoucherCode:    body.VoucherCode,
+		Pickup:              body.Pickup,
+		Dropoff:             body.Dropoff,
+		PickupAddress:       body.PickupAddress,
+		DropoffAddress:      body.DropoffAddress,
+		VehicleType:         vehicle,
+		PaymentMethod:       paymentMethod,
+		VoucherCode:         body.VoucherCode,
+		CargoDescription:    body.CargoDescription,
+		CargoRecipientName:  body.CargoRecipientName,
+		CargoRecipientPhone: body.CargoRecipientPhone,
+		BoatType:            body.BoatType,
+		UsePoints:           body.UsePoints,
 	})
 	if err != nil {
 		httpx.Error(w, r, err)

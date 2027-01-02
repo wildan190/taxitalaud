@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.LocalTaxi
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Sailing
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material3.Button
@@ -59,7 +60,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jetamp.taxitalaud.data.local.Session
 import com.jetamp.taxitalaud.data.model.Announcement
+import com.jetamp.taxitalaud.data.model.PointEntry
 import com.jetamp.taxitalaud.data.model.Poi
+import com.jetamp.taxitalaud.data.model.TopUp
 import com.jetamp.taxitalaud.data.model.Trip
 import com.jetamp.taxitalaud.ui.components.BrandLogo
 import com.jetamp.taxitalaud.ui.components.ConnectionDot
@@ -71,16 +74,19 @@ import com.jetamp.taxitalaud.ui.components.SecondaryButton
 import com.jetamp.taxitalaud.ui.components.SectionCard
 import com.jetamp.taxitalaud.ui.components.roleLabel
 import com.jetamp.taxitalaud.ui.components.shortName
+import com.jetamp.taxitalaud.util.Format
 
 // ─── Layar Beranda penumpang bergaya "TAXI TALAUD" ───────────────────────────
 // Susunan mengikuti desain: header oranye, kartu dompet OrangePay, kartu
 // pencarian, kisi layanan transportasi, lalu tujuan populer dan pengumuman.
 
-// Ruang bawah header yang dipakai kartu dompet untuk menumpuk.
-private val HeaderBottomSpace = 64.dp
+// Ruang bawah header yang dipakai kartu dompet untuk menumpuk. Dibuat cukup
+// besar agar seluruh teks header selalu berada di atas kartu saldo (tidak
+// tertutupi), berapa pun tinggi kartunya.
+private val HeaderBottomSpace = 112.dp
 
 // Seberapa jauh kartu dompet melewati tepi bawah header.
-private val WalletOverlap = 44.dp
+private val WalletOverlap = 28.dp
 
 // Warna khas tiap layanan agar tiap kotak mudah dikenali sekilas.
 private val OceanBlue = Color(0xFF2563EB)
@@ -104,7 +110,8 @@ internal enum class PassengerTab(val label: String, val icon: ImageVector) {
 }
 
 // Satu layanan transportasi pada kisi "Layanan Transportasi". `vehicleType`
-// kosong berarti layanan tidak memetakan ke jenis kendaraan tertentu.
+// adalah jenis layanan yang dikirim ke server saat memesan (TAXI, OJEK,
+// TAKSI_LAUT, TAKSI_XL, CHARTER_LAUT, atau GO_KIRIM).
 internal data class TransportService(
     val key: String,
     val label: String,
@@ -113,16 +120,16 @@ internal data class TransportService(
     val icon: ImageVector,
     val tint: Color,
     val container: Color,
-    val vehicleType: String?,
+    val vehicleType: String,
 )
 
 private val Services = listOf(
     TransportService("gotaksi", "GoTaksi", "Mobil AC", "HEMAT", Icons.Filled.LocalTaxi, Color(0xFFEE4D2D), CreamTile, "TAXI"),
     TransportService("goojek", "GoOjek", "Motor Cepat", null, Icons.Filled.TwoWheeler, GoOjekOrange, PeachTile, "OJEK"),
-    TransportService("taksilaut", "Taksi Laut", "Speedboat", "LAUT", Icons.Filled.DirectionsBoat, OceanBlue, OceanBlueSoft, null),
-    TransportService("taksixl", "Taksi XL", "6 Kursi", null, Icons.Filled.AirportShuttle, AmberTile, AmberTileSoft, "TAXI"),
-    TransportService("charterlaut", "Charter Laut", "1 Perahu", null, Icons.Filled.Sailing, SailBlue, SailBlueSoft, null),
-    TransportService("gokirim", "GoKirim", "Antar Paket", null, Icons.Filled.Inventory2, GrassGreen, GrassGreenSoft, null),
+    TransportService("taksilaut", "Taksi Laut", "Speedboat", "LAUT", Icons.Filled.DirectionsBoat, OceanBlue, OceanBlueSoft, "TAKSI_LAUT"),
+    TransportService("taksixl", "Taksi XL", "6 Kursi", null, Icons.Filled.AirportShuttle, AmberTile, AmberTileSoft, "TAKSI_XL"),
+    TransportService("charterlaut", "Charter Laut", "Pilih Perahu", null, Icons.Filled.Sailing, SailBlue, SailBlueSoft, "CHARTER_LAUT"),
+    TransportService("gokirim", "GoKirim", "Antar Paket", null, Icons.Filled.Inventory2, GrassGreen, GrassGreenSoft, "GO_KIRIM"),
 )
 
 // ─── Beranda ────────────────────────────────────────────────────────────────
@@ -132,9 +139,12 @@ internal fun PassengerHome(
     session: Session,
     state: PassengerUiState,
     onOpenBooking: () -> Unit,
-    onSelectService: (String?) -> Unit,
+    onSelectService: (String) -> Unit,
+    onSearchDestination: () -> Unit,
     onSelectDestination: (Poi) -> Unit,
     onOpenAccount: () -> Unit,
+    onOpenWallet: () -> Unit,
+    onTopUp: () -> Unit,
     onDismissMessages: () -> Unit,
 ) {
     Column(
@@ -151,6 +161,10 @@ internal fun PassengerHome(
                 onSettings = onOpenAccount,
             )
             OrangePayCard(
+                balance = state.walletBalance,
+                points = state.pointsBalance,
+                onTopUp = onTopUp,
+                onCheckPoints = onOpenWallet,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .offset(y = WalletOverlap)
@@ -163,7 +177,7 @@ internal fun PassengerHome(
             state.error?.let { MessageBanner(it, isError = true, onDismiss = onDismissMessages) }
             state.info?.let { MessageBanner(it, isError = false, onDismiss = onDismissMessages) }
 
-            SearchTripCard(onClick = onOpenBooking)
+            SearchTripCard(onSearch = onSearchDestination)
             Spacer(Modifier.height(16.dp))
             TransportServicesSection(onSelect = { onSelectService(it.vehicleType) })
             Spacer(Modifier.height(20.dp))
@@ -277,7 +291,13 @@ private fun HeaderCircleButton(
 // ─── Kartu dompet OrangePay ─────────────────────────────────────────────────
 
 @Composable
-private fun OrangePayCard(modifier: Modifier = Modifier) {
+private fun OrangePayCard(
+    balance: Long?,
+    points: Long?,
+    onTopUp: () -> Unit,
+    onCheckPoints: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
@@ -313,16 +333,20 @@ private fun OrangePayCard(modifier: Modifier = Modifier) {
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "Rp 250.000",
+                    text = Format.rupiah(balance ?: 0L),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.testTag("text_wallet_balance"),
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "1450 Poin • Ketuk cek mutasi",
+                    text = "${points ?: 0L} Poin • Ketuk cek mutasi",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .testTag("text_points_balance")
+                        .clickable(onClick = onCheckPoints),
                 )
             }
             Box(
@@ -332,18 +356,31 @@ private fun OrangePayCard(modifier: Modifier = Modifier) {
                     .background(MaterialTheme.colorScheme.outlineVariant),
             )
             Spacer(Modifier.width(12.dp))
-            WalletAction(icon = Icons.Filled.AddCircle, label = "Isi Saldo")
+            WalletAction(
+                icon = Icons.Filled.AddCircle,
+                label = "Isi Saldo",
+                onClick = onTopUp,
+                testTag = "btn_topup",
+            )
             Spacer(Modifier.width(6.dp))
-            WalletAction(icon = Icons.Filled.LocalOffer, label = "Promo")
+            WalletAction(icon = Icons.Filled.LocalOffer, label = "Promo", onClick = {})
         }
     }
 }
 
 // Aksi kecil pada kartu dompet (ikon bulat + label).
 @Composable
-private fun WalletAction(icon: ImageVector, label: String) {
+private fun WalletAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    testTag: String? = null,
+) {
     Column(
-        modifier = Modifier.padding(horizontal = 4.dp),
+        modifier = Modifier
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -371,59 +408,68 @@ private fun WalletAction(icon: ImageVector, label: String) {
 
 // ─── Kartu pencarian tujuan ─────────────────────────────────────────────────
 
+// Kartu pencarian tujuan: judul besar, keterangan, lalu tombol cari tujuan yang
+// langsung membuka layar pemilihan tujuan.
 @Composable
-private fun SearchTripCard(onClick: () -> Unit) {
+private fun SearchTripCard(onSearch: () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("card_search_trip")
-            .clickable(onClick = onClick),
+            .testTag("card_search_trip"),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
         shadowElevation = 2.dp,
     ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Explore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Mau pergi ke mana hari ini?",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Cari tujuan darat atau dermaga antarpulau…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = onSearch,
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .testTag("btn_search_destination"),
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Explore,
+                    imageVector = Icons.Filled.Search,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(18.dp),
                 )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "Mau pergi ke mana hari ini?",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "Cari tujuan darat atau dermaga antarpulau…",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Button(
-                onClick = onClick,
-                shape = RoundedCornerShape(14.dp),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-            ) {
-                Text("Pesan", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.width(8.dp))
+                Text("Cari tujuan", fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -683,7 +729,13 @@ internal fun PassengerActivityTab(history: List<Trip>) {
 }
 
 @Composable
-internal fun PassengerWalletTab() {
+internal fun PassengerWalletTab(
+    balance: Long?,
+    points: Long?,
+    pointsHistory: List<PointEntry>,
+    topUps: List<TopUp>,
+    onTopUp: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -691,7 +743,16 @@ internal fun PassengerWalletTab() {
     ) {
         TabHeader(title = "OrangePay", subtitle = "Dompet digital Taxi Talaud")
         Column(Modifier.padding(16.dp)) {
-            OrangePayCard()
+            OrangePayCard(
+                balance = balance,
+                points = points,
+                onTopUp = onTopUp,
+                onCheckPoints = {},
+            )
+            Spacer(Modifier.height(16.dp))
+            PointsHistoryCard(pointsHistory)
+            Spacer(Modifier.height(16.dp))
+            TopUpHistoryCard(topUps)
             Spacer(Modifier.height(16.dp))
             SectionCard(
                 title = "Tentang OrangePay",
@@ -700,7 +761,9 @@ internal fun PassengerWalletTab() {
             ) {
                 Text(
                     text = "Saldo dan poin terhubung ke akun Anda. Isi saldo lalu pakai untuk " +
-                        "membayar taksi, ojek, maupun taksi laut tanpa uang tunai.",
+                        "membayar taksi, ojek, maupun taksi laut tanpa uang tunai. Setiap " +
+                        "transaksi memberi 10 poin bonus per kelipatan Rp10.000 yang bisa " +
+                        "memotong harga perjalanan berikutnya.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

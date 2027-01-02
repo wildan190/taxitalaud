@@ -48,6 +48,7 @@ class PassengerViewModel(
     init {
         observeRealtime()
         refresh()
+        loadWallet()
     }
 
     // Mengikat state ke pengguna aktif. Bila id berubah (mis. logout lalu masuk
@@ -63,6 +64,7 @@ class PassengerViewModel(
         dismissedRatings.clear()
         uiState.value = PassengerUiState()
         refresh()
+        loadWallet()
     }
 
     // Memuat geofence, daftar POI, pengumuman, dan riwayat perjalanan.
@@ -192,6 +194,32 @@ class PassengerViewModel(
         uiState.update { it.copy(paymentMethod = method) }
     }
 
+    // Menyimpan keterangan barang yang mau dikirim (layanan GoKirim).
+    fun setCargoDescription(text: String) {
+        uiState.update { it.copy(cargoDescription = text) }
+    }
+
+    // Menyimpan nama penerima paket (layanan GoKirim).
+    fun setCargoRecipientName(text: String) {
+        uiState.update { it.copy(cargoRecipientName = text) }
+    }
+
+    // Menyimpan nomor telepon penerima paket (layanan GoKirim).
+    fun setCargoRecipientPhone(text: String) {
+        uiState.update { it.copy(cargoRecipientPhone = text) }
+    }
+
+    // Menetapkan jenis perahu yang diinginkan untuk charter laut.
+    fun setBoatType(type: String) {
+        uiState.update { it.copy(boatType = type) }
+    }
+
+    // Menyalakan/mematikan pemakaian poin bonus saat memesan (opt-in).
+    // Bila dimatikan, poin sama sekali tidak dipakai untuk memotong harga.
+    fun toggleUsePoints(enabled: Boolean) {
+        uiState.update { it.copy(usePoints = enabled) }
+    }
+
     // Menyimpan kode voucher yang diketik penumpang. Pemeriksaan sebelumnya
     // dibatalkan karena kodenya sudah berubah.
     fun setVoucherCode(code: String) {
@@ -275,6 +303,16 @@ class PassengerViewModel(
             uiState.update { it.copy(error = "Pilih titik jemput dan tujuan terlebih dahulu.") }
             return
         }
+        // Layanan antar paket wajib mencantumkan keterangan barang yang dikirim.
+        if (current.vehicleType == "GO_KIRIM" && current.cargoDescription.isBlank()) {
+            uiState.update { it.copy(error = "Isi keterangan barang yang mau dikirim dulu.") }
+            return
+        }
+        // Charter laut wajib menentukan jenis perahu yang dipakai.
+        if (current.vehicleType == "CHARTER_LAUT" && current.boatType.isBlank()) {
+            uiState.update { it.copy(error = "Pilih jenis perahu untuk charter laut.") }
+            return
+        }
         viewModelScope.launch {
             uiState.update { it.copy(loading = true, error = null, info = null) }
             runCatching {
@@ -292,6 +330,14 @@ class PassengerViewModel(
                     paymentMethod = current.paymentMethod.ifBlank { estimate.paymentMethods.firstOrNull() ?: "" },
                     // Voucher dipakai hanya bila sudah diperiksa berhasil (potongannya sahih).
                     voucherCode = current.voucherPreview?.code ?: "",
+                    // Keterangan barang untuk GoKirim (dikosongkan untuk layanan lain).
+                    cargoDescription = current.cargoDescription.trim().takeIf { current.vehicleType == "GO_KIRIM" } ?: "",
+                    cargoRecipientName = current.cargoRecipientName.trim().takeIf { current.vehicleType == "GO_KIRIM" } ?: "",
+                    cargoRecipientPhone = current.cargoRecipientPhone.trim().takeIf { current.vehicleType == "GO_KIRIM" } ?: "",
+                    // Jenis perahu hanya untuk charter laut.
+                    boatType = current.boatType.takeIf { current.vehicleType == "CHARTER_LAUT" } ?: "",
+                    // Opt-in pemakaian poin bonus.
+                    usePoints = current.usePoints,
                 )
                 repo.createTrip(request, UUID.randomUUID().toString()) to estimate
             }.onSuccess { (response, estimate) ->

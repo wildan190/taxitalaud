@@ -196,11 +196,12 @@ func (s *Service) Earnings(ctx context.Context, driverID string, day time.Time) 
 func (s *Service) pushLocation(ctx context.Context, driver *domain.Driver, point domain.GeoPoint) error {
 	now := s.clock.Now()
 	heartbeat := domain.DriverHeartbeat{
-		DriverID:    driver.UserID,
-		VehicleType: driver.VehicleType,
-		Rating:      driver.Rating,
-		Status:      driver.Status,
-		At:          now,
+		DriverID:         driver.UserID,
+		VehicleType:      driver.VehicleType,
+		Rating:           driver.Rating,
+		Status:           driver.Status,
+		CanServeDelivery: driver.CanServeDelivery,
+		At:               now,
 	}
 	if err := s.geo.SetLocation(ctx, driver.UserID, heartbeat, point, s.opts.HeartbeatTTL); err != nil {
 		return err

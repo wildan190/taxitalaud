@@ -38,7 +38,9 @@ SELECT t.id::text, t.passenger_id::text, pu.full_name,
        t.created_at, t.updated_at,
        r.score, COALESCE(r.comment, ''), t.payment_method,
        t.payment_order_id, t.payment_token, t.payment_status,
-       t.voucher_code, t.discount_idr
+       t.voucher_code, t.discount_idr,
+       t.cargo_description, t.cargo_recipient_name, t.cargo_recipient_phone, t.boat_type,
+       t.points_earned, t.points_redeemed, t.points_discount_idr, t.driver_fare_idr
 FROM trips t
 JOIN users pu ON pu.id = t.passenger_id
 LEFT JOIN users du ON du.id = t.driver_id
@@ -70,6 +72,8 @@ func scanTrip(row interface{ Scan(dest ...any) error }) (*domain.Trip, error) {
 		&ratingScore, &trip.RatingComment, &trip.PaymentMethod,
 		&trip.PaymentOrderID, &trip.PaymentToken, &trip.PaymentStatus,
 		&trip.VoucherCode, &trip.DiscountIDR,
+		&trip.CargoDescription, &trip.CargoRecipientName, &trip.CargoRecipientPhone, &trip.BoatType,
+		&trip.PointsEarned, &trip.PointsRedeemed, &trip.PointsDiscountIDR, &trip.DriverFareIDR,
 	); err != nil {
 		return nil, err
 	}

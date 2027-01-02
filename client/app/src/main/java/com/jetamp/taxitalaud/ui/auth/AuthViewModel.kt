@@ -36,6 +36,8 @@ data class RegisterInput(
     val vehiclePlate: String = "",
     val vehicleBrand: String = "",
     val vehicleColor: String = "",
+    // Driver bersedia menerima order GoKirim (antar paket).
+    val canServeDelivery: Boolean = false,
 )
 
 // Menangani login password, pendaftaran akun, pergantian peran, dan logout.
@@ -91,6 +93,7 @@ class AuthViewModel(
                 vehiclePlate = input.vehiclePlate.trim(),
                 vehicleBrand = input.vehicleBrand.trim(),
                 vehicleColor = input.vehicleColor.trim(),
+                canServeDelivery = input.canServeDelivery,
             )
         } else {
             null

@@ -663,6 +663,134 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/wallet:
+    get:
+      tags: [Pembayaran]
+      summary: Saldo dompet penumpang
+      description: Mengembalikan saldo dompet penumpang yang sedang login.
+      responses:
+        '200':
+          description: Saldo dompet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+
+  /api/v1/wallet/topups:
+    get:
+      tags: [Pembayaran]
+      summary: Riwayat top-up saldo (penumpang)
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+      responses:
+        '200':
+          description: Daftar top-up milik penumpang
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopUpPage'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Pembayaran]
+      summary: Membuat niat top-up saldo via Midtrans Snap (penumpang)
+      description: |
+        Membuat transaksi Midtrans Snap untuk menambah saldo dompet. Nominal
+        dibatasi antara Rp10.000 dan Rp10.000.000, dan metode Midtrans harus
+        aktif. Server mengembalikan token Snap dan `topup_id`; setelah pembayaran
+        lunas (dikonfirmasi webhook Midtrans) saldo dompet ditambahkan.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopUpIntentRequest'
+      responses:
+        '201':
+          description: Niat top-up berhasil dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopUpIntentResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Metode Midtrans sedang tidak aktif atau kredensial belum dikonfigurasi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '502':
+          description: Midtrans menolak atau tidak merespons permintaan transaksi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/v1/wallet/topups/{topUpId}:
+    get:
+      tags: [Pembayaran]
+      summary: Detail satu transaksi top-up (penumpang)
+      parameters:
+        - name: topUpId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Detail top-up
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopUp'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/wallet/points:
+    get:
+      tags: [Pembayaran]
+      summary: Saldo poin bonus penumpang
+      description: Mengembalikan saldo poin bonus penumpang yang sedang login.
+      responses:
+        '200':
+          description: Saldo poin
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  balance: { type: integer, format: int64, example: 120 }
+
+  /api/v1/wallet/points/history:
+    get:
+      tags: [Pembayaran]
+      summary: Riwayat mutasi poin bonus (penumpang)
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+      responses:
+        '200':
+          description: Daftar mutasi poin milik penumpang
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PointPage'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /api/v1/driver/me:
     get:
       tags: [Driver]
@@ -941,7 +1069,7 @@ paths:
   /api/v1/admin/payment:
     get:
       tags: [Admin]
-      summary: Konfigurasi pembayaran (tunai & Midtrans)
+      summary: Konfigurasi pembayaran (tunai, Midtrans & dompet)
       responses:
         '200':
           description: Konfigurasi pembayaran tersimpan
@@ -953,9 +1081,10 @@ paths:
       tags: [Admin]
       summary: Memperbarui konfigurasi pembayaran
       description: |
-        Admin dapat mengaktifkan/menonaktifkan tunai dan Midtrans, serta mengisi
-        kredensial Midtrans. Minimal satu metode harus tetap aktif, dan kredensial
-        Midtrans wajib lengkap bila Midtrans diaktifkan.
+        Admin dapat mengaktifkan/menonaktifkan tunai, Midtrans, dan dompet
+        (saldo), serta mengisi kredensial Midtrans. Minimal satu metode harus
+        tetap aktif, dan kredensial Midtrans wajib lengkap bila Midtrans
+        diaktifkan.
       requestBody:
         required: true
         content:
@@ -971,6 +1100,28 @@ paths:
                 $ref: '#/components/schemas/PaymentSettings'
         '400':
           $ref: '#/components/responses/ValidationError'
+
+  /api/v1/admin/topups:
+    get:
+      tags: [Admin]
+      summary: Riwayat seluruh top-up saldo
+      description: Menampilkan seluruh transaksi top-up dari semua penumpang.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 200 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+      responses:
+        '200':
+          description: Daftar top-up
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopUpPage'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   /api/v1/admin/geofence:
     get:
@@ -1434,14 +1585,36 @@ components:
 
     VehicleType:
       type: string
-      enum: [TAXI, OJEK]
+      description: |
+        Jenis layanan. `TAXI` (GoTaksi, mobil), `OJEK` (GoOjek, motor),
+        `TAKSI_XL` (Taksi XL 6 kursi), `TAKSI_LAUT` (Taksi Laut),
+        `CHARTER_LAUT` (Charter Laut, wajib memilih `boat_type`),
+        `GO_KIRIM` (GoKirim, wajib mengisi keterangan barang).
+      enum: [TAXI, OJEK, TAKSI_LAUT, TAKSI_XL, CHARTER_LAUT, GO_KIRIM]
+
+    BoatType:
+      type: string
+      description: |
+        Jenis perahu untuk layanan charter laut (`vehicle_type = CHARTER_LAUT`).
+        `SPEEDBOAT`, `KATINTING` (perahu motor kecil),
+        `PERAHU_TRADISIONAL`, `KAPAL_FERI`.
+      enum: [SPEEDBOAT, KATINTING, PERAHU_TRADISIONAL, KAPAL_FERI]
 
     PaymentMethod:
       type: string
       description: |
         `CASH` dibayar tunai kepada driver. `MIDTRANS` dibayar daring melalui
-        Midtrans sesuai kredensial yang diisi admin.
-      enum: [CASH, MIDTRANS]
+        Midtrans sesuai kredensial yang diisi admin. `WALLET` dibayar memakai
+        saldo dompet penumpang (diisi melalui top-up Midtrans).
+      enum: [CASH, MIDTRANS, WALLET]
+
+    TopUpStatus:
+      type: string
+      description: |
+        Status sebuah transaksi top-up saldo. `PENDING` menunggu pembayaran;
+        `PAID` berhasil dan saldo telah ditambahkan; `FAILED` gagal, dibatalkan,
+        atau kedaluwarsa.
+      enum: [PENDING, PAID, FAILED]
 
     PaymentStatus:
       type: string
@@ -1550,6 +1723,13 @@ components:
         vehicle_plate: { type: string, example: 'DB 1234 XX' }
         vehicle_brand: { type: string, example: Toyota }
         vehicle_color: { type: string, example: Hitam }
+        can_serve_delivery:
+          type: boolean
+          default: false
+          description: |
+            Bila `true`, driver juga dapat menerima order antar paket (GoKirim)
+            selain layanan kendaraannya. Hanya berlaku untuk layanan yang dapat
+            mengangkut barang (TAXI/OJEK/TAKSI_XL/GO_KIRIM).
 
     MeResponse:
       type: object
@@ -1773,6 +1953,26 @@ components:
         voucher_code:
           type: string
           description: Kode voucher diskon opsional. Kosong = tanpa potongan.
+        cargo_description:
+          type: string
+          description: |
+            Keterangan barang yang dikirim. Wajib untuk `vehicle_type = GO_KIRIM`.
+        cargo_recipient_name:
+          type: string
+          description: Nama penerima paket (GoKirim).
+        cargo_recipient_phone:
+          type: string
+          description: Nomor telepon penerima paket (GoKirim).
+        boat_type:
+          allOf:
+            - $ref: '#/components/schemas/BoatType'
+          description: Wajib untuk `vehicle_type = CHARTER_LAUT`.
+        use_points:
+          type: boolean
+          default: false
+          description: |
+            Bila `true`, poin bonus penumpang dipakai untuk memotong harga.
+            Poin hanya mengurangi tarif penumpang; tarif driver tidak dikurangi.
 
     Trip:
       type: object
@@ -1797,8 +1997,32 @@ components:
         distance_km: { type: number }
         duration_min: { type: number }
         fare_idr: { type: integer, format: int64 }
+        driver_fare_idr:
+          type: integer
+          format: int64
+          description: |
+            Tarif penuh milik driver. Tidak pernah dikurangi pemakaian poin
+            penumpang.
         voucher_code: { type: string, description: Kode voucher yang dipakai (kosong bila tanpa voucher). }
         discount_idr: { type: integer, format: int64, description: Besar potongan voucher dalam rupiah. }
+        cargo_description: { type: string, description: Keterangan barang yang dikirim (GoKirim). }
+        cargo_recipient_name: { type: string, description: Nama penerima paket (GoKirim). }
+        cargo_recipient_phone: { type: string, description: Nomor telepon penerima paket (GoKirim). }
+        boat_type: { $ref: '#/components/schemas/BoatType' }
+        points_earned:
+          type: integer
+          format: int64
+          description: |
+            Poin bonus yang diperoleh saat perjalanan selesai. 10 poin per
+            kelipatan Rp10.000 dari tarif.
+        points_redeemed:
+          type: integer
+          format: int64
+          description: Jumlah poin yang ditukar untuk memotong harga pesanan ini.
+        points_discount_idr:
+          type: integer
+          format: int64
+          description: Nilai potongan harga (rupiah) dari poin yang ditukar.
         quote: { $ref: '#/components/schemas/Quote' }
         payment_method:
           allOf:
@@ -1912,6 +2136,9 @@ components:
         vehicle_plate: { type: string }
         vehicle_brand: { type: string }
         vehicle_color: { type: string }
+        can_serve_delivery:
+          type: boolean
+          description: Bila `true`, driver juga dapat menerima order antar paket (GoKirim).
         status: { $ref: '#/components/schemas/DriverStatus' }
         is_online: { type: boolean }
         rating: { type: number }
@@ -2027,6 +2254,9 @@ components:
       properties:
         cash_active: { type: boolean }
         midtrans_active: { type: boolean }
+        wallet_active:
+          type: boolean
+          description: Mengaktifkan pembayaran memakai saldo dompet penumpang.
         midtrans_server_key: { type: string }
         midtrans_client_key: { type: string }
         midtrans_merchant_id: { type: string }
@@ -2042,10 +2272,107 @@ components:
       properties:
         cash_active: { type: boolean, default: true }
         midtrans_active: { type: boolean, default: false }
+        wallet_active: { type: boolean, default: false }
         midtrans_server_key: { type: string, example: 'SB-Mid-server-xxxxxxxx' }
         midtrans_client_key: { type: string, example: 'SB-Mid-client-xxxxxxxx' }
         midtrans_merchant_id: { type: string, example: 'G123456789' }
         midtrans_mode: { $ref: '#/components/schemas/MidtransMode' }
+
+    Wallet:
+      type: object
+      description: Saldo dompet seorang penumpang beserta poin bonusnya.
+      properties:
+        balance_idr: { type: integer, format: int64, example: 250000 }
+        points_balance:
+          type: integer
+          format: int64
+          example: 120
+          description: |
+            Saldo poin bonus. Diperoleh 10 poin per kelipatan Rp10.000 transaksi;
+            1 poin bernilai Rp1 saat ditukar memotong harga.
+
+    PointEntry:
+      type: object
+      description: Satu mutasi poin bonus penumpang.
+      properties:
+        id: { type: integer, format: int64 }
+        trip_id: { type: string, format: uuid, description: Trip terkait (bila ada). }
+        delta:
+          type: integer
+          format: int64
+          description: Perubahan poin (positif menambah, negatif memotong).
+        reason:
+          type: string
+          description: |
+            Alasan mutasi. `BONUS_TRIP` (perolehan saat perjalanan selesai),
+            `REDEEM` (penukaran saat memesan), `PENGEMBALIAN` (pengembalian saat
+            pesanan dibatalkan).
+        balance: { type: integer, format: int64, description: Saldo poin setelah mutasi. }
+        created_at: { type: string, format: date-time }
+
+    PointPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PointEntry' }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+
+    TopUp:
+      type: object
+      description: Satu transaksi top-up saldo dompet.
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        user_name:
+          type: string
+          description: Nama penumpang (hanya diisi pada respons admin).
+        order_id: { type: string, example: 'TOPUP-1a2b3c4d-1700000000' }
+        gross_amount_idr: { type: integer, format: int64, example: 50000 }
+        status: { $ref: '#/components/schemas/TopUpStatus' }
+        payment_type: { type: string, example: gopay }
+        paid_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    TopUpPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/TopUp' }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+
+    TopUpIntentRequest:
+      type: object
+      required: [amount_idr]
+      properties:
+        amount_idr:
+          type: integer
+          format: int64
+          minimum: 10000
+          maximum: 10000000
+          example: 50000
+          description: Nominal top-up dalam rupiah.
+
+    TopUpIntentResponse:
+      type: object
+      description: Niat top-up Snap yang dipakai klien untuk membuka halaman pembayaran Midtrans.
+      properties:
+        provider: { type: string, example: MIDTRANS }
+        token:
+          type: string
+          description: Token Snap untuk membuka halaman pembayaran.
+        redirect_url:
+          type: string
+          description: URL halaman pembayaran Midtrans yang dapat dibuka langsung.
+        topup_id:
+          type: string
+          format: uuid
+          description: ID transaksi top-up untuk memeriksa statusnya.
 
     ActiveTripPoint:
       type: object

@@ -2,6 +2,7 @@ package trips
 
 import (
 	"context"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jetamp/taxi-talaud/api-go/internal/domain"
@@ -10,7 +11,20 @@ import (
 // Create membuat trip baru lalu menawarkannya ke driver terdekat.
 func (s *Service) Create(ctx context.Context, passengerID string, in CreateInput) (*domain.Trip, int, error) {
 	if !in.VehicleType.Valid() {
-		return nil, 0, domain.ErrValidation("jenis kendaraan harus TAXI atau OJEK")
+		return nil, 0, domain.ErrValidation("jenis kendaraan tidak dikenal")
+	}
+	// Layanan antar paket wajib mencantumkan keterangan barang yang dikirim.
+	if in.VehicleType.IsDelivery() && strings.TrimSpace(in.CargoDescription) == "" {
+		return nil, 0, domain.ErrValidation("keterangan barang wajib diisi untuk GoKirim")
+	}
+	// Charter laut wajib memilih jenis perahu.
+	boatType := ""
+	if in.VehicleType.NeedsBoatType() {
+		parsed, err := domain.ParseBoatType(in.BoatType)
+		if err != nil {
+			return nil, 0, err
+		}
+		boatType = string(parsed)
 	}
 	if err := s.geofence.EnsureInside(ctx, in.Pickup, in.Dropoff); err != nil {
 		return nil, 0, err
@@ -47,31 +61,72 @@ func (s *Service) Create(ctx context.Context, passengerID string, in CreateInput
 	if err != nil {
 		return nil, 0, err
 	}
+	// Tarif penuh adalah hak driver (tidak dikurangi poin).
+	driverFare := quote.Total - discount
+	if driverFare < 0 {
+		driverFare = 0
+	}
+
+	// Poin bonus (opt-in): bila penumpang mengaktifkannya, poin dipakai sebanyak
+	// mungkin untuk memotong yang dibayar penumpang (1 poin = Rp1), tanpa membuat
+	// tarif menjadi negatif. Bila tidak diaktifkan, poin sama sekali tidak dipakai.
+	pointsRedeemed := s.redeemablePoints(ctx, passengerID, driverFare, in.UsePoints)
+	pointsDiscount := pointsRedeemed * domain.PointValueIDR
+	fare := driverFare - pointsDiscount
+	if fare < 0 {
+		fare = 0
+	}
+
+	paymentStatus := domain.PaymentStatusNone
+	// Bayar memakai saldo dompet: potong saldo lebih dulu agar penumpang tanpa
+	// saldo cukup tidak bisa memesan. Bila penyimpanan trip gagal, saldo
+	// dikembalikan.
+	if paymentMethod == domain.PaymentMethodWallet && fare > 0 {
+		if _, err := s.wallets.Debit(ctx, passengerID, fare); err != nil {
+			return nil, 0, err
+		}
+		paymentStatus = domain.PaymentStatusPaid
+	}
 
 	trip := &domain.Trip{
-		ID:             uuid.NewString(),
-		PassengerID:    passengerID,
-		PassengerName:  passenger.FullName,
-		Status:         domain.TripRequested,
-		VehicleType:    in.VehicleType,
-		Pickup:         in.Pickup,
-		PickupAddress:  in.PickupAddress,
-		Dropoff:        in.Dropoff,
-		DropoffAddress: in.DropoffAddress,
-		DistanceKM:     distance,
-		DurationMin:    duration,
-		FareIDR:        quote.Total - discount,
-		DiscountIDR:    discount,
-		Quote:          quote,
-		PaymentMethod:  paymentMethod,
-		PaymentStatus:  domain.PaymentStatusNone,
-		RequestedAt:    now,
+		ID:                  uuid.NewString(),
+		PassengerID:         passengerID,
+		PassengerName:       passenger.FullName,
+		Status:              domain.TripRequested,
+		VehicleType:         in.VehicleType,
+		Pickup:              in.Pickup,
+		PickupAddress:       in.PickupAddress,
+		Dropoff:             in.Dropoff,
+		DropoffAddress:      in.DropoffAddress,
+		DistanceKM:          distance,
+		DurationMin:         duration,
+		FareIDR:             fare,
+		DiscountIDR:         discount,
+		CargoDescription:    strings.TrimSpace(in.CargoDescription),
+		CargoRecipientName:  strings.TrimSpace(in.CargoRecipientName),
+		CargoRecipientPhone: strings.TrimSpace(in.CargoRecipientPhone),
+		BoatType:            boatType,
+		PointsRedeemed:      pointsRedeemed,
+		PointsDiscountIDR:   pointsDiscount,
+		DriverFareIDR:       driverFare,
+		Quote:               quote,
+		PaymentMethod:       paymentMethod,
+		PaymentStatus:       paymentStatus,
+		RequestedAt:         now,
 	}
 	if voucher != nil {
 		trip.VoucherCode = voucher.Code
 	}
 	if err := s.trips.Create(ctx, trip); err != nil {
+		// Kembalikan saldo yang sudah terpotong bila pesanan gagal tersimpan.
+		if paymentMethod == domain.PaymentMethodWallet && fare > 0 {
+			_, _ = s.wallets.Credit(ctx, passengerID, fare)
+		}
 		return nil, 0, err
+	}
+	// Potong poin setelah pesanan tersimpan agar mutasi dapat menautkan trip.
+	if pointsRedeemed > 0 && s.points != nil {
+		_, _ = s.points.Debit(ctx, passengerID, pointsRedeemed, trip.ID, domain.PointReasonRedeem)
 	}
 	// Tandai voucher terpakai hanya setelah pesanan berhasil tersimpan.
 	if voucher != nil {
@@ -132,6 +187,25 @@ func (s *Service) notifyDriversSearching(ctx context.Context, trip *domain.Trip)
 			Data:   trip,
 		})
 	}
+}
+
+// redeemablePoints menentukan berapa poin yang dapat ditukar penumpang untuk
+// memotong harga. Poin hanya dipakai bila penumpang mengaktifkannya (opt-in);
+// jumlahnya dibatasi saldo yang dimiliki dan tarif yang dibayar (1 poin = Rp1)
+// agar harga tidak pernah negatif.
+func (s *Service) redeemablePoints(ctx context.Context, passengerID string, fareIDR int64, enabled bool) int64 {
+	if !enabled || s.points == nil || fareIDR <= 0 {
+		return 0
+	}
+	account, err := s.points.Get(ctx, passengerID)
+	if err != nil || account == nil || account.Balance <= 0 {
+		return 0
+	}
+	max := fareIDR / domain.PointValueIDR
+	if account.Balance < max {
+		return account.Balance
+	}
+	return max
 }
 
 // resolvePaymentMethod menentukan metode pembayaran sebuah trip. Metode kosong

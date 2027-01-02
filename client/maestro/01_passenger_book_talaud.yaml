@@ -23,11 +23,12 @@ name: "01 Penumpang memesan taksi di Talaud"
 - assertVisible:
     id: "card_search_trip"
 
-# Buka layar pemesanan lewat kartu pencarian di Beranda.
+# Buka pemilih tujuan lewat tombol "Cari tujuan" di Beranda.
 - tapOn:
-    id: "card_search_trip"
+    id: "btn_search_destination"
+- tapOn: "Pelabuhan Beo"
 
-# Kartu pemesanan tampil.
+# Setelah tujuan dipilih, kartu pemesanan langsung terbuka.
 - assertVisible:
     id: "card_booking"
 
@@ -36,15 +37,10 @@ name: "01 Penumpang memesan taksi di Talaud"
     id: "btn_select_pickup"
 - tapOn: "Bandara Melonguane"
 
-# Pilih tujuan.
-- tapOn:
-    id: "btn_select_dropoff"
-- tapOn: "Pelabuhan Beo"
-
 # Hitung estimasi tarif.
 - tapOn:
     id: "btn_estimate"
-- assertVisible: "Tarif Taksi"
+- assertVisible: "Estimasi tarif GoTaksi"
 
 # Pesan taksi.
 - tapOn:

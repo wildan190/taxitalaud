@@ -40,6 +40,16 @@ type CreateInput struct {
 	PaymentMethod  domain.PaymentMethod
 	// VoucherCode opsional: kode voucher diskon yang dipakai penumpang.
 	VoucherCode string
+	// CargoDescription, CargoRecipientName, dan CargoRecipientPhone wajib untuk
+	// layanan antar paket (GoKirim).
+	CargoDescription    string
+	CargoRecipientName  string
+	CargoRecipientPhone string
+	// BoatType wajib untuk layanan charter laut.
+	BoatType string
+	// UsePoints menandai penumpang bersedia memakai poin bonus untuk memotong
+	// harga (opt-in). Bila false, saldo poin tidak dikurangi.
+	UsePoints bool
 }
 
 // EstimateResult adalah hasil estimasi tarif.
@@ -71,6 +81,8 @@ type Service struct {
 	users    domain.UserRepository
 	drivers  domain.DriverRepository
 	vouchers domain.VoucherRepository
+	wallets  domain.WalletRepository
+	points   domain.PointRepository
 	geofence *geofence.Service
 	dispatch *dispatch.Service
 	pub      domain.EventPublisher
@@ -87,6 +99,8 @@ func New(
 	users domain.UserRepository,
 	drivers domain.DriverRepository,
 	vouchers domain.VoucherRepository,
+	wallets domain.WalletRepository,
+	points domain.PointRepository,
 	geo *geofence.Service,
 	dispatcher *dispatch.Service,
 	pub domain.EventPublisher,
@@ -104,6 +118,7 @@ func New(
 	}
 	return &Service{
 		trips: trips, pricing: pricing, payments: payments, users: users, drivers: drivers,
-		vouchers: vouchers, geofence: geo, dispatch: dispatcher, pub: pub, clock: clock, opts: opts, router: opts.Router,
+		vouchers: vouchers, wallets: wallets, points: points, geofence: geo, dispatch: dispatcher, pub: pub,
+		clock: clock, opts: opts, router: opts.Router,
 	}
 }

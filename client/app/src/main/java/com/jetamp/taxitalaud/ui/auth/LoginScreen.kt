@@ -1,10 +1,8 @@
 package com.jetamp.taxitalaud.ui.auth
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -32,14 +30,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Badge
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -76,11 +68,8 @@ import com.jetamp.taxitalaud.ui.components.BrandLogo
 import com.jetamp.taxitalaud.ui.components.MessageBanner
 import com.jetamp.taxitalaud.ui.theme.Orange
 import com.jetamp.taxitalaud.ui.theme.OrangeLight
-import com.jetamp.taxitalaud.ui.theme.OrangeOnSoft
-import com.jetamp.taxitalaud.ui.theme.OrangeSoft
 
 private val AuthTabs = listOf("Masuk", "Daftar")
-private val VehicleTypes = listOf("Taksi", "Ojek")
 
 // Layar masuk: hero oranye bermerek logo, lalu lembar putih berisi pemilih
 // mode (Masuk / Daftar). Masuk memakai email atau nomor telepon + kata sandi;
@@ -103,6 +92,7 @@ fun LoginScreen(viewModel: AuthViewModel) {
     var vehiclePlate by remember { mutableStateOf("") }
     var vehicleBrand by remember { mutableStateOf("") }
     var vehicleColor by remember { mutableStateOf("") }
+    var canServeDelivery by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -180,6 +170,7 @@ fun LoginScreen(viewModel: AuthViewModel) {
                                 vehiclePlate = vehiclePlate,
                                 vehicleBrand = vehicleBrand,
                                 vehicleColor = vehicleColor,
+                                canServeDelivery = canServeDelivery,
                                 loading = state.loading,
                                 onFullNameChange = { fullName = it },
                                 onEmailChange = { email = it },
@@ -192,6 +183,7 @@ fun LoginScreen(viewModel: AuthViewModel) {
                                 onVehiclePlateChange = { vehiclePlate = it },
                                 onVehicleBrandChange = { vehicleBrand = it },
                                 onVehicleColorChange = { vehicleColor = it },
+                                onCanServeDeliveryChange = { canServeDelivery = it },
                                 onGoLogin = {
                                     tab = 0
                                     viewModel.dismissMessages()
@@ -210,6 +202,7 @@ fun LoginScreen(viewModel: AuthViewModel) {
                                             vehiclePlate = vehiclePlate.trim(),
                                             vehicleBrand = vehicleBrand.trim(),
                                             vehicleColor = vehicleColor.trim(),
+                                            canServeDelivery = canServeDelivery,
                                         ),
                                     )
                                 },
@@ -255,7 +248,7 @@ private fun AuthHero() {
 }
 
 // Pemilih dua mode berbentuk pil dengan indikator yang bergeser halus.
-// Dipakai untuk Masuk/Daftar dan juga Taksi/Ojek.
+// Dipakai untuk memilih mode Masuk/Daftar.
 @Composable
 private fun SegmentedSwitch(
     options: List<String>,
@@ -371,261 +364,9 @@ private fun PasswordLoginForm(
     }
 }
 
-// Formulir pendaftaran: pilih peran Penumpang/Driver, isi data akun, dan
-// (bila Driver) data kendaraan. Server langsung menerbitkan sesi setelah sukses.
-@Composable
-private fun RegisterForm(
-    fullName: String,
-    email: String,
-    phone: String,
-    password: String,
-    confirmPassword: String,
-    asDriver: Boolean,
-    licenseNumber: String,
-    vehicleType: String,
-    vehiclePlate: String,
-    vehicleBrand: String,
-    vehicleColor: String,
-    loading: Boolean,
-    onFullNameChange: (String) -> Unit,
-    onEmailChange: (String) -> Unit,
-    onPhoneChange: (String) -> Unit,
-    onPasswordChange: (String) -> Unit,
-    onConfirmPasswordChange: (String) -> Unit,
-    onRoleChange: (Boolean) -> Unit,
-    onLicenseNumberChange: (String) -> Unit,
-    onVehicleTypeChange: (String) -> Unit,
-    onVehiclePlateChange: (String) -> Unit,
-    onVehicleBrandChange: (String) -> Unit,
-    onVehicleColorChange: (String) -> Unit,
-    onGoLogin: () -> Unit,
-    onSubmit: () -> Unit,
-) {
-    // Validasi ringan langsung di UI agar pengguna dapat umpan balik cepat.
-    val passwordHint = when {
-        password.isEmpty() -> null
-        password.length < 8 -> "Minimal 8 karakter"
-        else -> null
-    }
-    val confirmHint = when {
-        confirmPassword.isEmpty() -> null
-        confirmPassword != password -> "Kata sandi tidak cocok"
-        else -> null
-    }
-
-    Column {
-        Text("Buat akun baru", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = "Pilih jenis akun, lalu lengkapi data Anda.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        Spacer(Modifier.height(20.dp))
-        SectionLabel("Daftar sebagai")
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            RoleCard(
-                selected = !asDriver,
-                title = "Penumpang",
-                subtitle = "Pesan taksi & ojek",
-                icon = Icons.Filled.Person,
-                onClick = { onRoleChange(false) },
-                modifier = Modifier.weight(1f),
-            )
-            RoleCard(
-                selected = asDriver,
-                title = "Driver",
-                subtitle = "Terima & antar order",
-                icon = Icons.Filled.DirectionsCar,
-                onClick = { onRoleChange(true) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        Spacer(Modifier.height(22.dp))
-        SectionLabel("Data akun")
-        Spacer(Modifier.height(10.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TalaudField(
-                value = fullName,
-                onValueChange = onFullNameChange,
-                label = "Nama lengkap",
-                leadingIcon = Icons.Filled.Person,
-            )
-            TalaudField(
-                value = email,
-                onValueChange = onEmailChange,
-                label = "Email",
-                leadingIcon = Icons.Filled.MailOutline,
-                keyboardType = KeyboardType.Email,
-            )
-            TalaudField(
-                value = phone,
-                onValueChange = onPhoneChange,
-                label = "Nomor telepon",
-                leadingIcon = Icons.Filled.Phone,
-                keyboardType = KeyboardType.Phone,
-                supportingText = "Contoh: +62812xxxxxxx",
-            )
-            TalaudField(
-                value = password,
-                onValueChange = onPasswordChange,
-                label = "Kata sandi",
-                leadingIcon = Icons.Filled.Lock,
-                keyboardType = KeyboardType.Password,
-                isPassword = true,
-                isError = passwordHint != null,
-                supportingText = passwordHint ?: "Minimal 8 karakter",
-            )
-            TalaudField(
-                value = confirmPassword,
-                onValueChange = onConfirmPasswordChange,
-                label = "Konfirmasi kata sandi",
-                leadingIcon = Icons.Filled.Lock,
-                keyboardType = KeyboardType.Password,
-                imeAction = ImeAction.Done,
-                isPassword = true,
-                isError = confirmHint != null,
-                supportingText = confirmHint,
-                onImeAction = onSubmit,
-            )
-        }
-
-        if (asDriver) {
-            Spacer(Modifier.height(22.dp))
-            SectionLabel("Data kendaraan")
-            Spacer(Modifier.height(10.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SegmentedSwitch(
-                    options = VehicleTypes,
-                    selectedIndex = if (vehicleType == "OJEK") 1 else 0,
-                    onSelect = { onVehicleTypeChange(if (it == 1) "OJEK" else "TAXI") },
-                    itemHeight = 42.dp,
-                )
-                TalaudField(
-                    value = licenseNumber,
-                    onValueChange = onLicenseNumberChange,
-                    label = "Nomor SIM",
-                    leadingIcon = Icons.Filled.Badge,
-                )
-                TalaudField(
-                    value = vehiclePlate,
-                    onValueChange = onVehiclePlateChange,
-                    label = "Plat kendaraan",
-                    leadingIcon = Icons.Filled.DirectionsCar,
-                    supportingText = "Contoh: DB 1234 XX",
-                )
-                TalaudField(
-                    value = vehicleBrand,
-                    onValueChange = onVehicleBrandChange,
-                    label = "Merek kendaraan (opsional)",
-                    leadingIcon = Icons.Filled.DirectionsCar,
-                )
-                TalaudField(
-                    value = vehicleColor,
-                    onValueChange = onVehicleColorChange,
-                    label = "Warna kendaraan (opsional)",
-                    leadingIcon = Icons.Filled.TwoWheeler,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            NoticeRow(
-                text = "Akun driver menunggu verifikasi admin sebelum bisa mulai menerima order.",
-            )
-        }
-
-        Spacer(Modifier.height(22.dp))
-        PrimaryButton(text = "Daftar", loadingText = "Mendaftar…", loading = loading, onClick = onSubmit)
-        Spacer(Modifier.height(14.dp))
-        SwitchAuthPrompt(prompt = "Sudah punya akun?", action = "Masuk", onClick = onGoLogin)
-    }
-}
-
-// Judul kecil dengan garis aksen oranye di kiri.
-@Composable
-private fun SectionLabel(text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .height(14.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(MaterialTheme.colorScheme.primary),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-// Kartu pilihan peran; tersorot dengan latar & garis oranye saat dipilih.
-@Composable
-private fun RoleCard(
-    selected: Boolean,
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val border by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.outlineVariant
-        },
-        label = "role-border",
-    )
-    val container by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        label = "role-container",
-    )
-
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = container,
-        border = BorderStroke(if (selected) 1.5.dp else 1.dp, border),
-        modifier = modifier.clickable(onClick = onClick),
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
 // Kolom isian standar: label, ikon kiri, dan opsi tampilkan/sembunyikan sandi.
 @Composable
-private fun TalaudField(
+internal fun TalaudField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
@@ -685,7 +426,7 @@ private fun TalaudField(
 
 // Tombol utama penuh lebar, menampilkan indikator saat proses berjalan.
 @Composable
-private fun PrimaryButton(
+internal fun PrimaryButton(
     text: String,
     loadingText: String,
     loading: Boolean,
@@ -719,7 +460,7 @@ private fun PrimaryButton(
 
 // Ajakan berpindah antar mode di bawah tombol utama.
 @Composable
-private fun SwitchAuthPrompt(prompt: String, action: String, onClick: () -> Unit) {
+internal fun SwitchAuthPrompt(prompt: String, action: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
@@ -740,33 +481,5 @@ private fun SwitchAuthPrompt(prompt: String, action: String, onClick: () -> Unit
                 .clickable(onClick = onClick)
                 .padding(horizontal = 4.dp, vertical = 2.dp),
         )
-    }
-}
-
-// Catatan informasi berlatar oranye lembut (mis. status verifikasi driver).
-@Composable
-private fun NoticeRow(text: String) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = OrangeSoft,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Info,
-                contentDescription = null,
-                tint = OrangeOnSoft,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodySmall,
-                color = OrangeOnSoft,
-            )
-        }
     }
 }

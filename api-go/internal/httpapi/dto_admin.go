@@ -53,6 +53,7 @@ type pricingListDTO struct {
 type paymentSettingsDTO struct {
 	CashActive         bool                   `json:"cash_active"`
 	MidtransActive     bool                   `json:"midtrans_active"`
+	WalletActive       bool                   `json:"wallet_active"`
 	MidtransServerKey  string                 `json:"midtrans_server_key"`
 	MidtransClientKey  string                 `json:"midtrans_client_key"`
 	MidtransMerchantID string                 `json:"midtrans_merchant_id"`
@@ -65,6 +66,7 @@ func toPaymentSettingsDTO(settings *domain.PaymentSettings) paymentSettingsDTO {
 	return paymentSettingsDTO{
 		CashActive:         settings.CashActive,
 		MidtransActive:     settings.MidtransActive,
+		WalletActive:       settings.WalletActive,
 		MidtransServerKey:  settings.MidtransServerKey,
 		MidtransClientKey:  settings.MidtransClientKey,
 		MidtransMerchantID: settings.MidtransMerchantID,

@@ -74,6 +74,7 @@ export interface PricingInput {
 export interface PaymentSettings {
   cash_active: boolean
   midtrans_active: boolean
+  wallet_active: boolean
   midtrans_server_key: string
   midtrans_client_key: string
   midtrans_merchant_id: string
@@ -87,6 +88,7 @@ export interface PaymentSettings {
 export interface PaymentSettingsInput {
   cash_active: boolean
   midtrans_active: boolean
+  wallet_active: boolean
   midtrans_server_key?: string
   midtrans_client_key?: string
   midtrans_merchant_id?: string
@@ -234,6 +236,39 @@ export interface VoucherPage {
 
 /** Parameter paginasi daftar voucher admin. */
 export interface VoucherFilters {
+  limit?: number
+  offset?: number
+}
+
+/** Status transaksi top-up saldo dompet. */
+export type TopUpStatus = 'PENDING' | 'PAID' | 'FAILED'
+
+/** Transaksi top-up saldo dompet penumpang. */
+export interface TopUp {
+  id: string
+  user_id: string
+  /** Nama penumpang yang melakukan top-up. */
+  user_name: string
+  /** ID pesanan Midtrans, mis. `TOPUP-xxxxxxxx-1700000000`. */
+  order_id: string
+  gross_amount_idr: number
+  status: TopUpStatus
+  /** Jenis pembayaran Midtrans, mis. `gopay`. */
+  payment_type: string
+  paid_at?: string | null
+  created_at?: string
+}
+
+/** Respons daftar top-up admin yang terpaginasi. */
+export interface TopUpPage {
+  items: TopUp[]
+  total: number
+  limit: number
+  offset: number
+}
+
+/** Parameter paginasi daftar top-up admin. */
+export interface TopUpFilters {
   limit?: number
   offset?: number
 }

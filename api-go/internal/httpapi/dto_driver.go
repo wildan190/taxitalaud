@@ -11,22 +11,23 @@ import (
 // ---------------------------------------------------------------------------
 
 type driverDTO struct {
-	UserID         string              `json:"user_id"`
-	FullName       string              `json:"full_name"`
-	Phone          string              `json:"phone,omitempty"`
-	LicenseNumber  string              `json:"license_number"`
-	VehicleType    domain.VehicleType  `json:"vehicle_type"`
-	VehiclePlate   string              `json:"vehicle_plate"`
-	VehicleBrand   string              `json:"vehicle_brand,omitempty"`
-	VehicleColor   string              `json:"vehicle_color,omitempty"`
-	Status         domain.DriverStatus `json:"status"`
-	IsOnline       bool                `json:"is_online"`
-	Rating         float64             `json:"rating"`
-	RatingCount    int                 `json:"rating_count"`
-	TotalTrips     int                 `json:"total_trips"`
-	LastPoint      *domain.GeoPoint    `json:"last_point,omitempty"`
-	LastLocationAt *time.Time          `json:"last_location_at"`
-	CreatedAt      time.Time           `json:"created_at"`
+	UserID           string              `json:"user_id"`
+	FullName         string              `json:"full_name"`
+	Phone            string              `json:"phone,omitempty"`
+	LicenseNumber    string              `json:"license_number"`
+	VehicleType      domain.VehicleType  `json:"vehicle_type"`
+	VehiclePlate     string              `json:"vehicle_plate"`
+	VehicleBrand     string              `json:"vehicle_brand,omitempty"`
+	VehicleColor     string              `json:"vehicle_color,omitempty"`
+	CanServeDelivery bool                `json:"can_serve_delivery"`
+	Status           domain.DriverStatus `json:"status"`
+	IsOnline         bool                `json:"is_online"`
+	Rating           float64             `json:"rating"`
+	RatingCount      int                 `json:"rating_count"`
+	TotalTrips       int                 `json:"total_trips"`
+	LastPoint        *domain.GeoPoint    `json:"last_point,omitempty"`
+	LastLocationAt   *time.Time          `json:"last_location_at"`
+	CreatedAt        time.Time           `json:"created_at"`
 }
 
 type driverDocumentDTO struct {
@@ -63,22 +64,23 @@ type offerListDTO struct {
 
 func toDriverDTO(driver *domain.Driver) driverDTO {
 	return driverDTO{
-		UserID:         driver.UserID,
-		FullName:       driver.FullName,
-		Phone:          driver.Phone,
-		LicenseNumber:  driver.LicenseNumber,
-		VehicleType:    driver.VehicleType,
-		VehiclePlate:   driver.VehiclePlate,
-		VehicleBrand:   driver.VehicleBrand,
-		VehicleColor:   driver.VehicleColor,
-		Status:         driver.Status,
-		IsOnline:       driver.IsOnline,
-		Rating:         driver.Rating,
-		RatingCount:    driver.RatingCount,
-		TotalTrips:     driver.TotalTrips,
-		LastPoint:      driver.LastPoint,
-		LastLocationAt: driver.LastLocationAt,
-		CreatedAt:      driver.CreatedAt,
+		UserID:           driver.UserID,
+		FullName:         driver.FullName,
+		Phone:            driver.Phone,
+		LicenseNumber:    driver.LicenseNumber,
+		VehicleType:      driver.VehicleType,
+		VehiclePlate:     driver.VehiclePlate,
+		VehicleBrand:     driver.VehicleBrand,
+		VehicleColor:     driver.VehicleColor,
+		CanServeDelivery: driver.CanServeDelivery,
+		Status:           driver.Status,
+		IsOnline:         driver.IsOnline,
+		Rating:           driver.Rating,
+		RatingCount:      driver.RatingCount,
+		TotalTrips:       driver.TotalTrips,
+		LastPoint:        driver.LastPoint,
+		LastLocationAt:   driver.LastLocationAt,
+		CreatedAt:        driver.CreatedAt,
 	}
 }
 

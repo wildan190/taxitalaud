@@ -170,6 +170,32 @@ type AuditRepository interface {
 	List(ctx context.Context, entity, entityID string, limit, offset int) ([]AuditEntry, int, error)
 }
 
+// WalletRepository adalah port saldo dompet penumpang.
+type WalletRepository interface {
+	// Get mengambil dompet pengguna; membuat dompet kosong bila belum ada.
+	Get(ctx context.Context, userID string) (*Wallet, error)
+	// Credit menambah saldo dompet dan mengembalikan saldo terbaru.
+	Credit(ctx context.Context, userID string, amountIDR int64) (*Wallet, error)
+	// Debit mengurangi saldo dompet; gagal (validation) bila tidak mencukupi.
+	Debit(ctx context.Context, userID string, amountIDR int64) (*Wallet, error)
+}
+
+// TopUpRepository adalah port transaksi top-up saldo dompet.
+type TopUpRepository interface {
+	// Create menyimpan transaksi top-up baru (berstatus PENDING).
+	Create(ctx context.Context, t *TopUp) error
+	// ByID mengambil transaksi top-up berdasarkan id.
+	ByID(ctx context.Context, id string) (*TopUp, error)
+	// ByOrderID mengambil transaksi top-up berdasarkan order_id Midtrans.
+	ByOrderID(ctx context.Context, orderID string) (*TopUp, error)
+	// Settle menerapkan status top-up. Bila status baru PAID dan top-up masih
+	// PENDING, saldo dompet pengguna ditambah tepat sekali (idempoten).
+	Settle(ctx context.Context, id string, status TopUpStatus, paymentType string, at time.Time) error
+	// List mengambil riwayat top-up dengan paginasi; mengembalikan baris halaman
+	// dan total keseluruhan.
+	List(ctx context.Context, f TopUpFilter) ([]TopUp, int, error)
+}
+
 // ---------------------------------------------------------------------------
 // Port infrastruktur (Redis / realtime)
 // ---------------------------------------------------------------------------
@@ -185,11 +211,12 @@ type NearbyDriver struct {
 
 // DriverHeartbeat adalah metadata driver online yang punya TTL di Redis.
 type DriverHeartbeat struct {
-	DriverID    string       `json:"driver_id"`
-	VehicleType VehicleType  `json:"vehicle_type"`
-	Rating      float64      `json:"rating"`
-	Status      DriverStatus `json:"status"`
-	At          time.Time    `json:"at"`
+	DriverID         string       `json:"driver_id"`
+	VehicleType      VehicleType  `json:"vehicle_type"`
+	Rating           float64      `json:"rating"`
+	Status           DriverStatus `json:"status"`
+	CanServeDelivery bool         `json:"can_serve_delivery"`
+	At               time.Time    `json:"at"`
 }
 
 // DriverGeoIndex adalah indeks posisi driver online berbasis Redis GEO.

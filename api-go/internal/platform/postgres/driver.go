@@ -27,7 +27,7 @@ var _ domain.DriverRepository = (*DriverRepository)(nil)
 // driverSelect selalu menyambung users agar nama dan telepon ikut terisi.
 const driverSelect = `
 SELECT d.user_id::text, u.full_name, COALESCE(u.phone, ''), d.license_number, d.vehicle_type,
-       d.vehicle_plate, d.vehicle_brand, d.vehicle_color, d.status, d.is_online,
+       d.vehicle_plate, d.vehicle_brand, d.vehicle_color, d.can_serve_delivery, d.status, d.is_online,
        d.rating::float8, d.rating_count, d.total_trips, d.last_lat, d.last_lng, d.last_location_at,
        d.created_at, d.updated_at
 FROM drivers d
@@ -43,7 +43,7 @@ func scanDriver(row interface{ Scan(dest ...any) error }) (*domain.Driver, error
 	)
 	if err := row.Scan(
 		&driver.UserID, &driver.FullName, &driver.Phone, &driver.LicenseNumber, &driver.VehicleType,
-		&driver.VehiclePlate, &driver.VehicleBrand, &driver.VehicleColor, &driver.Status, &driver.IsOnline,
+		&driver.VehiclePlate, &driver.VehicleBrand, &driver.VehicleColor, &driver.CanServeDelivery, &driver.Status, &driver.IsOnline,
 		&driver.Rating, &driver.RatingCount, &driver.TotalTrips, &lastLat, &lastLng, &lastLocAt,
 		&driver.CreatedAt, &driver.UpdatedAt,
 	); err != nil {
@@ -68,19 +68,20 @@ func driverStatusStrings(statuses []domain.DriverStatus) []string {
 // Upsert menyisipkan atau memperbarui profil driver milik satu akun.
 func (r *DriverRepository) Upsert(ctx context.Context, d *domain.Driver) error {
 	const query = `
-		INSERT INTO drivers (user_id, license_number, vehicle_type, vehicle_plate, vehicle_brand, vehicle_color, status)
-		VALUES ($1::uuid, $2, $3, $4, $5, $6, COALESCE(NULLIF($7, ''), 'PENDING'))
+		INSERT INTO drivers (user_id, license_number, vehicle_type, vehicle_plate, vehicle_brand, vehicle_color, can_serve_delivery, status)
+		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, COALESCE(NULLIF($8, ''), 'PENDING'))
 		ON CONFLICT (user_id) DO UPDATE SET
-			license_number = EXCLUDED.license_number,
-			vehicle_type   = EXCLUDED.vehicle_type,
-			vehicle_plate  = EXCLUDED.vehicle_plate,
-			vehicle_brand  = EXCLUDED.vehicle_brand,
-			vehicle_color  = EXCLUDED.vehicle_color,
-			status         = EXCLUDED.status,
-			updated_at     = now()`
+			license_number     = EXCLUDED.license_number,
+			vehicle_type       = EXCLUDED.vehicle_type,
+			vehicle_plate      = EXCLUDED.vehicle_plate,
+			vehicle_brand      = EXCLUDED.vehicle_brand,
+			vehicle_color      = EXCLUDED.vehicle_color,
+			can_serve_delivery = EXCLUDED.can_serve_delivery,
+			status             = EXCLUDED.status,
+			updated_at         = now()`
 	if _, err := r.db.ExecContext(ctx, query,
 		d.UserID, d.LicenseNumber, string(d.VehicleType), d.VehiclePlate,
-		d.VehicleBrand, d.VehicleColor, string(d.Status),
+		d.VehicleBrand, d.VehicleColor, d.CanServeDelivery, string(d.Status),
 	); err != nil {
 		return fmt.Errorf("simpan driver: %w", err)
 	}

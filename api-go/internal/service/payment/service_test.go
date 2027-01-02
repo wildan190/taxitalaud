@@ -54,6 +54,18 @@ func (f *fakePaymentSettings) Get(context.Context) (*domain.PaymentSettings, err
 	return f.settings, nil
 }
 
+// Fakes minimal untuk repositori baru yang tidak dipakai pada pengujian ini.
+// Metode yang terpanggil akan panik lewat embed antarmuka nil.
+type fakeTopUpRepo struct{ domain.TopUpRepository }
+type fakeWalletRepo struct{ domain.WalletRepository }
+type fakeUserRepo struct{ domain.UserRepository }
+
+// newTestService merangkai layanan pembayaran dengan repositori dompet/top-up
+// tiruan agar pengujian jalur trip tetap ringkas.
+func newTestService(trips domain.TripRepository, settings domain.PaymentSettingsRepository, opts Options) *Service {
+	return New(trips, settings, &fakeTopUpRepo{}, &fakeWalletRepo{}, &fakeUserRepo{}, opts)
+}
+
 func TestServiceCreateIntentSukses(t *testing.T) {
 	const serverKey = "SB-Mid-server-uji"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -75,7 +87,7 @@ func TestServiceCreateIntentSukses(t *testing.T) {
 		FareIDR:       25000,
 	}}
 	settings := &fakePaymentSettings{settings: &domain.PaymentSettings{}}
-	service := New(trips, settings, Options{ServerKey: serverKey, Snap: factory, Logger: loggerBisu()})
+	service := newTestService(trips, settings, Options{ServerKey: serverKey, Snap: factory, Logger: loggerBisu()})
 
 	intent, err := service.CreateIntent(context.Background(), trips.trip.ID, "penumpang-1")
 	if err != nil {
@@ -104,7 +116,7 @@ func TestServiceCreateIntentBukanPemilik(t *testing.T) {
 		PassengerID:   "penumpang-1",
 		PaymentMethod: domain.PaymentMethodMidtrans,
 	}}
-	service := New(trips, &fakePaymentSettings{settings: &domain.PaymentSettings{}},
+	service := newTestService(trips, &fakePaymentSettings{settings: &domain.PaymentSettings{}},
 		Options{ServerKey: "SB-Mid-server-uji", Logger: loggerBisu()})
 
 	_, err := service.CreateIntent(context.Background(), "trip-1", "penumpang-lain")
@@ -119,7 +131,7 @@ func TestServiceCreateIntentMetodeBukanMidtrans(t *testing.T) {
 		PassengerID:   "penumpang-1",
 		PaymentMethod: domain.PaymentMethodCash,
 	}}
-	service := New(trips, &fakePaymentSettings{settings: &domain.PaymentSettings{}},
+	service := newTestService(trips, &fakePaymentSettings{settings: &domain.PaymentSettings{}},
 		Options{ServerKey: "SB-Mid-server-uji", Logger: loggerBisu()})
 
 	_, err := service.CreateIntent(context.Background(), "trip-1", "penumpang-1")
@@ -135,7 +147,7 @@ func TestServiceCreateIntentTanpaKredensial(t *testing.T) {
 		PaymentMethod: domain.PaymentMethodMidtrans,
 	}}
 	// Kredensial kosong pada database maupun environment.
-	service := New(trips, &fakePaymentSettings{settings: &domain.PaymentSettings{}},
+	service := newTestService(trips, &fakePaymentSettings{settings: &domain.PaymentSettings{}},
 		Options{Logger: loggerBisu()})
 
 	_, err := service.CreateIntent(context.Background(), "trip-1", "penumpang-1")
@@ -166,7 +178,7 @@ func TestServiceProcessNotificationSignatureValid(t *testing.T) {
 		ID: "trip-1", PaymentOrderID: orderID, PaymentStatus: domain.PaymentStatusPending,
 	}}
 	settings := &fakePaymentSettings{settings: &domain.PaymentSettings{MidtransServerKey: serverKey}}
-	service := New(trips, settings, Options{Logger: loggerBisu()})
+	service := newTestService(trips, settings, Options{Logger: loggerBisu()})
 
 	err := service.ProcessNotification(context.Background(), Notification{
 		OrderID:           orderID,
@@ -194,7 +206,7 @@ func TestServiceProcessNotificationSignatureTidakValid(t *testing.T) {
 		ID: "trip-1", PaymentOrderID: orderID, PaymentStatus: domain.PaymentStatusPending,
 	}}
 	settings := &fakePaymentSettings{settings: &domain.PaymentSettings{MidtransServerKey: serverKey}}
-	service := New(trips, settings, Options{Logger: loggerBisu()})
+	service := newTestService(trips, settings, Options{Logger: loggerBisu()})
 
 	err := service.ProcessNotification(context.Background(), Notification{
 		OrderID:           orderID,
@@ -223,7 +235,7 @@ func TestServiceProcessNotificationIdempoten(t *testing.T) {
 		ID: "trip-1", PaymentOrderID: orderID, PaymentStatus: domain.PaymentStatusPaid,
 	}}
 	settings := &fakePaymentSettings{settings: &domain.PaymentSettings{MidtransServerKey: serverKey}}
-	service := New(trips, settings, Options{Logger: loggerBisu()})
+	service := newTestService(trips, settings, Options{Logger: loggerBisu()})
 
 	err := service.ProcessNotification(context.Background(), Notification{
 		OrderID:           orderID,

@@ -43,11 +43,12 @@ type OTPRequest struct {
 
 // RegisterDriverInput adalah data kendaraan saat pengguna mendaftar sebagai driver.
 type RegisterDriverInput struct {
-	LicenseNumber string
-	VehicleType   domain.VehicleType
-	VehiclePlate  string
-	VehicleBrand  string
-	VehicleColor  string
+	LicenseNumber    string
+	VehicleType      domain.VehicleType
+	VehiclePlate     string
+	VehicleBrand     string
+	VehicleColor     string
+	CanServeDelivery bool
 }
 
 // RegisterInput adalah payload pendaftaran akun dari aplikasi client.

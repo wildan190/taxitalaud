@@ -2,8 +2,8 @@
 # Skenario E2E: titik di luar wilayah Kabupaten Kepulauan Talaud harus ditolak
 # backend dengan kode OUTSIDE_TALAUD_GEOFENCE (HTTP 422) (spec §7.2).
 #
-# Koordinat uji berada di sekitar Manado (lat 1.4748, lng 124.8421), jauh di
-# luar bbox Talaud (lat 3.63–5.60, lng 126.55–127.17).
+# Koordinat uji didapat lewat pencarian alamat "Manado" (lat ~1.47, lng ~124.84),
+# jauh di luar bbox Talaud (lat 3.63–5.60, lng 126.55–127.17).
 appId: com.jetamp.taxitalaud
 name: "03 Pesanan di luar Talaud ditolak"
 ---
@@ -16,41 +16,36 @@ name: "03 Pesanan di luar Talaud ditolak"
 - tapOn: "Kata sandi"
 - inputText: "Passenger#2026"
 - tapOn: "Masuk"
+
+# Beranda penumpang tampil.
+- assertVisible:
+    id: "card_search_trip"
+
+# Buka pemilih tujuan lewat tombol "Cari tujuan", lalu cari alamat di luar Talaud.
+- tapOn:
+    id: "btn_search_destination"
+- tapOn:
+    id: "field_poi_search"
+- inputText: "Manado"
+# Pilih hasil geocoding pertama (mis. "Manado, Sulawesi Utara, Indonesia").
+- tapOn: ".*Manado.*"
+
+# Tujuan di luar Talaud terpilih dan kartu pemesanan langsung terbuka.
 - assertVisible:
     id: "card_booking"
 
-# Titik jemput di luar Talaud via input koordinat manual.
+# Titik jemput juga di luar Talaud.
 - tapOn:
     id: "btn_select_pickup"
 - tapOn:
-    id: "btn_manual_coord"
-- tapOn:
-    id: "field_lat"
-- inputText: "1.4748"
-- tapOn:
-    id: "field_lng"
-- inputText: "124.8421"
-- tapOn:
-    id: "btn_manual_confirm"
-
-# Tujuan juga di luar Talaud.
-- tapOn:
-    id: "btn_select_dropoff"
-- tapOn:
-    id: "btn_manual_coord"
-- tapOn:
-    id: "field_lat"
-- inputText: "1.4900"
-- tapOn:
-    id: "field_lng"
-- inputText: "124.8500"
-- tapOn:
-    id: "btn_manual_confirm"
+    id: "field_poi_search"
+- inputText: "Manado"
+- tapOn: ".*Manado.*"
 
 # Pesan: backend menolak karena di luar geofence Talaud.
 - tapOn:
     id: "btn_book"
-- assertVisible: "di luar wilayah Kabupaten Kepulauan Talaud"
+- assertVisible: ".*di luar wilayah Kabupaten Kepulauan Talaud.*"
 
 # Tidak ada perjalanan aktif yang dibuat.
 - assertNotVisible:

@@ -51,6 +51,10 @@ fun PassengerScreen(
     var mapTarget by remember { mutableStateOf<PickerTarget?>(null) }
     var selectedTab by remember { mutableStateOf(PassengerTab.HOME) }
     var bookingOpen by remember { mutableStateOf(false) }
+    var topUpOpen by remember { mutableStateOf(false) }
+    // Menandai bahwa pemilih tujuan dibuka dari beranda sehingga setelah tujuan
+    // dipilih aplikasi langsung membuka layar pemesanan.
+    var bookAfterDestination by remember { mutableStateOf(false) }
 
     // Bersihkan state saat identitas pengguna berubah (mis. logout lalu masuk
     // dengan akun lain) agar pesanan/riwayat akun sebelumnya tidak ikut tampil.
@@ -65,15 +69,29 @@ fun PassengerScreen(
         viewModel.onPaymentRedirectHandled(opened)
     }
 
+    // Membuka halaman pembayaran top-up saldo lewat mekanisme Snap yang sama.
+    LaunchedEffect(state.topUpRedirectUrl) {
+        val url = state.topUpRedirectUrl ?: return@LaunchedEffect
+        val opened = runCatching { openUrlInBrowser(context, url) }.getOrDefault(false)
+        viewModel.onTopUpRedirectHandled(opened)
+    }
+
+    // Tutup dialog isi saldo begitu intent top-up dibuat (pembayaran dibuka di peramban).
+    LaunchedEffect(state.pendingTopUpId) {
+        if (state.pendingTopUpId != null) topUpOpen = false
+    }
+
     // Perjalanan aktif selalu ditampilkan agar pengguna tidak kehilangan
     // pelacakan saat berpindah tab atau masuk kembali ke aplikasi.
     LaunchedEffect(state.activeTrip?.id) {
         if (state.activeTrip != null) bookingOpen = true
     }
 
-    // Setelah pengguna kembali dari halaman pembayaran, segarkan status trip.
+    // Setelah pengguna kembali dari halaman pembayaran, segarkan status trip
+    // dan saldo dompet bila ada top-up yang sedang menunggu penyelesaian.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refreshActiveTripOnReturn()
+        viewModel.refreshWalletOnReturn()
     }
 
     BackHandler(enabled = bookingOpen) {
@@ -140,6 +158,11 @@ fun PassengerScreen(
                             onDropoffDetail = viewModel::setDropoffDetail,
                             onUseMyLocation = viewModel::useMyLocationAsPickup,
                             onVehicleType = viewModel::setVehicleType,
+                            onCargoDescription = viewModel::setCargoDescription,
+                            onCargoRecipientName = viewModel::setCargoRecipientName,
+                            onCargoRecipientPhone = viewModel::setCargoRecipientPhone,
+                            onBoatType = viewModel::setBoatType,
+                            onUsePoints = viewModel::toggleUsePoints,
                             onPaymentMethod = viewModel::setPaymentMethod,
                             onVoucherCode = viewModel::setVoucherCode,
                             onApplyVoucher = viewModel::applyVoucher,
@@ -167,20 +190,32 @@ fun PassengerScreen(
                         state = state,
                         onOpenBooking = { bookingOpen = true },
                         onSelectService = { vehicleType ->
-                            if (vehicleType != null) viewModel.setVehicleType(vehicleType)
+                            viewModel.setVehicleType(vehicleType)
                             bookingOpen = true
+                        },
+                        onSearchDestination = {
+                            bookAfterDestination = true
+                            pickerTarget = PickerTarget.DROPOFF
                         },
                         onSelectDestination = { poi ->
                             viewModel.selectDropoff(poi)
                             bookingOpen = true
                         },
                         onOpenAccount = { selectedTab = PassengerTab.ACCOUNT },
+                        onOpenWallet = { selectedTab = PassengerTab.WALLET },
+                        onTopUp = { topUpOpen = true },
                         onDismissMessages = viewModel::dismissMessages,
                     )
 
                     PassengerTab.ACTIVITY -> PassengerActivityTab(history = state.history)
 
-                    PassengerTab.WALLET -> PassengerWalletTab()
+                    PassengerTab.WALLET -> PassengerWalletTab(
+                        balance = state.walletBalance,
+                        points = state.pointsBalance,
+                        pointsHistory = state.pointsHistory,
+                        topUps = state.topUps,
+                        onTopUp = { topUpOpen = true },
+                    )
 
                     PassengerTab.ACCOUNT -> PassengerAccountTab(
                         session = session,
@@ -202,6 +237,10 @@ fun PassengerScreen(
             onPickPoi = { poi ->
                 if (target == PickerTarget.PICKUP) viewModel.selectPickup(poi) else viewModel.selectDropoff(poi)
                 pickerTarget = null
+                if (bookAfterDestination && target == PickerTarget.DROPOFF) {
+                    bookingOpen = true
+                    bookAfterDestination = false
+                }
             },
             onPickPlace = { place ->
                 val point = GeoPoint(place.lat, place.lng)
@@ -211,13 +250,20 @@ fun PassengerScreen(
                     viewModel.setDropoff(point, place.displayName)
                 }
                 pickerTarget = null
+                if (bookAfterDestination && target == PickerTarget.DROPOFF) {
+                    bookingOpen = true
+                    bookAfterDestination = false
+                }
             },
             onSearch = viewModel::searchAddress,
             onPickOnMap = {
                 mapTarget = target
                 pickerTarget = null
             },
-            onDismiss = { pickerTarget = null },
+            onDismiss = {
+                pickerTarget = null
+                bookAfterDestination = false
+            },
         )
     }
 
@@ -234,6 +280,10 @@ fun PassengerScreen(
             onConfirm = { point, address ->
                 if (isPickup) viewModel.setPickup(point, address) else viewModel.setDropoff(point, address)
                 mapTarget = null
+                if (bookAfterDestination && !isPickup) {
+                    bookingOpen = true
+                    bookAfterDestination = false
+                }
             },
         )
     }
@@ -244,6 +294,17 @@ fun PassengerScreen(
             submitting = state.ratingSubmitting,
             onDismiss = viewModel::dismissRating,
             onSubmit = viewModel::submitRating,
+        )
+    }
+
+    if (topUpOpen) {
+        TopUpDialog(
+            balance = state.walletBalance,
+            submitting = state.topUpInProgress,
+            error = state.error,
+            onDismiss = { topUpOpen = false },
+            onDismissError = viewModel::dismissMessages,
+            onSubmit = viewModel::createTopUp,
         )
     }
 }

@@ -63,6 +63,13 @@ type Config struct {
 	// Geocoding alamat berbasis OpenStreetMap Nominatim (gratis, tanpa API key).
 	GeocodeBaseURL string
 
+	// Google Maps Platform (opsional). Bila GoogleMapsAPIKey / GoogleRoutesAPIKey
+	// diisi, perutean memakai Google Routes API dan geocoding memakai Google
+	// Geocoding API; bila kosong, OSRM/Nominatim dipakai sebagai cadangan.
+	GoogleMapsEnabled  bool
+	GoogleMapsAPIKey   string
+	GoogleRoutesAPIKey string
+
 	DocsEnabled   bool
 	DocsBasicUser string
 	DocsBasicPass string
@@ -173,6 +180,14 @@ func Load() (*Config, error) {
 	// Geocoding alamat Nominatim (gratis). Arahkan ke instance sendiri lewat
 	// GEOCODE_BASE_URL bila perlu.
 	cfg.GeocodeBaseURL = getString("GEOCODE_BASE_URL", "https://nominatim.openstreetmap.org")
+
+	// Google Maps Platform (opsional). Bila API key tersedia, perutean dan
+	// geocoding memakai Google; bila tidak, OSRM/Nominatim tetap dipakai.
+	// Kunci dibaca dari environment (GOOGLE_MAPS_API_KEY / GOOGLE_ROUTES_API_KEY);
+	// tidak ada nilai bawaan agar kunci tidak tertanam di dalam kode.
+	cfg.GoogleMapsEnabled = getBool("GOOGLE_MAPS_ENABLED", true)
+	cfg.GoogleMapsAPIKey = getString("GOOGLE_MAPS_API_KEY", "")
+	cfg.GoogleRoutesAPIKey = getString("GOOGLE_ROUTES_API_KEY", "")
 
 	cfg.CORSAllowedOrigins = getStringSlice("CORS_ALLOWED_ORIGINS",
 		[]string{"http://localhost:3000", "http://localhost:8081"})

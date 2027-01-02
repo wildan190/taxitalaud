@@ -60,6 +60,15 @@ func (g *GeoIndex) SetLocation(
 		Longitude: point.Lng,
 		Latitude:  point.Lat,
 	})
+	// Driver yang bersedia melayani antar paket juga masuk ke indeks GoKirim
+	// agar tetap ditawari order GoKirim selain layanan utamanya.
+	if heartbeat.CanServeDelivery {
+		pipe.GeoAdd(ctx, geoKey(domain.VehicleGoKirim), &redis.GeoLocation{
+			Name:      driverID,
+			Longitude: point.Lng,
+			Latitude:  point.Lat,
+		})
+	}
 	pipe.Set(ctx, metaKey(driverID), payload, ttl)
 	if _, err := pipe.Exec(ctx); err != nil {
 		return fmt.Errorf("simpan posisi driver: %w", err)
@@ -93,6 +102,7 @@ func (g *GeoIndex) Remove(ctx context.Context, driverID string) error {
 	pipe := g.client.TxPipeline()
 	if heartbeat != nil {
 		pipe.ZRem(ctx, geoKey(heartbeat.VehicleType), driverID)
+		pipe.ZRem(ctx, geoKey(domain.VehicleGoKirim), driverID)
 	} else {
 		for _, vehicle := range domain.AllVehicleTypes {
 			pipe.ZRem(ctx, geoKey(vehicle), driverID)

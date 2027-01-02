@@ -21,7 +21,7 @@ func NewPaymentSettingsRepository(db *sql.DB) *PaymentSettingsRepository {
 
 var _ domain.PaymentSettingsRepository = (*PaymentSettingsRepository)(nil)
 
-const paymentSettingsColumns = `cash_active, midtrans_active, midtrans_server_key,
+const paymentSettingsColumns = `cash_active, midtrans_active, wallet_active, midtrans_server_key,
 	midtrans_client_key, midtrans_merchant_id, midtrans_mode,
 	COALESCE(updated_by::text, ''), updated_at`
 
@@ -30,7 +30,7 @@ func (r *PaymentSettingsRepository) Get(ctx context.Context) (*domain.PaymentSet
 	query := `SELECT ` + paymentSettingsColumns + ` FROM payment_settings WHERE id`
 	var settings domain.PaymentSettings
 	if err := r.db.QueryRowContext(ctx, query).Scan(
-		&settings.CashActive, &settings.MidtransActive, &settings.MidtransServerKey,
+		&settings.CashActive, &settings.MidtransActive, &settings.WalletActive, &settings.MidtransServerKey,
 		&settings.MidtransClientKey, &settings.MidtransMerchantID, &settings.MidtransMode,
 		&settings.UpdatedBy, &settings.UpdatedAt,
 	); err != nil {
@@ -45,12 +45,13 @@ func (r *PaymentSettingsRepository) Get(ctx context.Context) (*domain.PaymentSet
 // Save menyimpan konfigurasi pembayaran tunggal.
 func (r *PaymentSettingsRepository) Save(ctx context.Context, s *domain.PaymentSettings) error {
 	const query = `
-		INSERT INTO payment_settings (id, cash_active, midtrans_active, midtrans_server_key,
+		INSERT INTO payment_settings (id, cash_active, midtrans_active, wallet_active, midtrans_server_key,
 			midtrans_client_key, midtrans_merchant_id, midtrans_mode, updated_by, updated_at)
-		VALUES (TRUE, $1, $2, $3, $4, $5, $6, NULLIF($7, '')::uuid, now())
+		VALUES (TRUE, $1, $2, $3, $4, $5, $6, $7, NULLIF($8, '')::uuid, now())
 		ON CONFLICT (id) DO UPDATE SET
 			cash_active          = EXCLUDED.cash_active,
 			midtrans_active      = EXCLUDED.midtrans_active,
+			wallet_active        = EXCLUDED.wallet_active,
 			midtrans_server_key  = EXCLUDED.midtrans_server_key,
 			midtrans_client_key  = EXCLUDED.midtrans_client_key,
 			midtrans_merchant_id = EXCLUDED.midtrans_merchant_id,
@@ -59,7 +60,7 @@ func (r *PaymentSettingsRepository) Save(ctx context.Context, s *domain.PaymentS
 			updated_at           = now()
 		RETURNING updated_at`
 	if err := r.db.QueryRowContext(ctx, query,
-		s.CashActive, s.MidtransActive, s.MidtransServerKey, s.MidtransClientKey,
+		s.CashActive, s.MidtransActive, s.WalletActive, s.MidtransServerKey, s.MidtransClientKey,
 		s.MidtransMerchantID, string(s.MidtransMode), s.UpdatedBy,
 	).Scan(&s.UpdatedAt); err != nil {
 		return fmt.Errorf("simpan konfigurasi pembayaran: %w", err)

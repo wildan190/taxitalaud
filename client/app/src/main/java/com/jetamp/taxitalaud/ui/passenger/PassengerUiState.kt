@@ -5,6 +5,8 @@ import com.jetamp.taxitalaud.data.model.EstimateResponse
 import com.jetamp.taxitalaud.data.model.GeoPoint
 import com.jetamp.taxitalaud.data.model.Geofence
 import com.jetamp.taxitalaud.data.model.Poi
+import com.jetamp.taxitalaud.data.model.PointEntry
+import com.jetamp.taxitalaud.data.model.TopUp
 import com.jetamp.taxitalaud.data.model.Trip
 import com.jetamp.taxitalaud.data.model.VoucherPreviewResponse
 
@@ -32,6 +34,14 @@ data class PassengerUiState(
     val vehicleType: String = "TAXI",
     // Metode pembayaran pilihan penumpang (CASH/MIDTRANS). Kosong = ikuti server.
     val paymentMethod: String = "",
+    // Keterangan barang untuk layanan antar paket (GoKirim).
+    val cargoDescription: String = "",
+    val cargoRecipientName: String = "",
+    val cargoRecipientPhone: String = "",
+    // Jenis perahu pilihan untuk Charter Laut (mis. SPEEDBOAT/KATINTING).
+    val boatType: String = "",
+    // Penumpang bersedia memakai poin bonus untuk memotong harga (opt-in).
+    val usePoints: Boolean = true,
     val estimate: EstimateResponse? = null,
     // Kode voucher yang diketik penumpang dan hasil pemeriksaannya (potongan).
     val voucherCode: String = "",
@@ -49,4 +59,20 @@ data class PassengerUiState(
     val pendingRating: Trip? = null,
     val ratingSubmitting: Boolean = false,
     val realtimeConnected: Boolean = false,
+    // Saldo dompet OrangePay (Rupiah). Null = belum dimuat dari server.
+    val walletBalance: Long? = null,
+    // Saldo poin bonus (10 poin per kelipatan Rp10.000 tiap transaksi). 1 poin = Rp1.
+    val pointsBalance: Long? = null,
+    // Riwayat mutasi poin bonus (terbaru lebih dulu).
+    val pointsHistory: List<PointEntry> = emptyList(),
+    // Riwayat top-up saldo dompet (terbaru lebih dulu).
+    val topUps: List<TopUp> = emptyList(),
+    // Sedang memuat saldo/riwayat top-up.
+    val walletLoading: Boolean = false,
+    // Menandai intent top-up sedang diminta dari server.
+    val topUpInProgress: Boolean = false,
+    // URL halaman pembayaran top-up yang perlu dibuka UI; dikosongkan setelah dibuka.
+    val topUpRedirectUrl: String? = null,
+    // Id top-up yang menunggu penyelesaian setelah pengguna kembali dari pembayaran.
+    val pendingTopUpId: String? = null,
 )

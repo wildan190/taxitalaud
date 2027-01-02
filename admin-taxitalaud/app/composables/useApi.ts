@@ -28,6 +28,8 @@ import type {
   Pricing,
   PricingInput,
   ReadyResponse,
+  TopUpFilters,
+  TopUpPage,
   TripFilters,
   TripPage,
   TripRoute,
@@ -155,6 +157,11 @@ export function useApi() {
     /** `PUT /api/v1/admin/payment` */
     updatePaymentSettings: (input: PaymentSettingsInput) =>
       request<PaymentSettings>('/api/v1/admin/payment', { method: 'PUT', body: input }),
+
+    // --- Top-up saldo dompet ------------------------------------------------
+    /** `GET /api/v1/admin/topups` */
+    listTopUps: (filters: TopUpFilters = {}) =>
+      request<TopUpPage>('/api/v1/admin/topups', { query: { ...filters } }),
 
     // --- Geofence admin ----------------------------------------------------
     /** `GET /api/v1/admin/geofence` */

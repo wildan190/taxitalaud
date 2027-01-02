@@ -43,6 +43,8 @@ data class RegisterDriverRequest(
     @SerialName("vehicle_plate") val vehiclePlate: String,
     @SerialName("vehicle_brand") val vehicleBrand: String,
     @SerialName("vehicle_color") val vehicleColor: String,
+    // Driver bersedia menerima order GoKirim (antar paket) di samping angkutan orang.
+    @SerialName("can_serve_delivery") val canServeDelivery: Boolean = false,
 )
 
 @Serializable

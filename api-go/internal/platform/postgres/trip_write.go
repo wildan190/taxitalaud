@@ -32,14 +32,17 @@ func (r *TripRepository) Create(ctx context.Context, t *domain.Trip) error {
 			distance_km, duration_min, fare_idr, pricing_snapshot, payment_method,
 			cancel_reason, cancelled_by,
 			requested_at, assigned_at, arriving_at, started_at, completed_at, cancelled_at,
-			voucher_code, discount_idr
+			voucher_code, discount_idr,
+			cargo_description, cargo_recipient_name, cargo_recipient_phone, boat_type,
+			points_earned, points_redeemed, points_discount_idr, driver_fare_idr
 		) VALUES (
 			$1::uuid, $2::uuid, NULLIF($3, '')::uuid, $4, $5,
 			$6, $7, $8, ST_SetSRID(ST_MakePoint($7, $6), 4326)::geography,
 			$9, $10, $11, ST_SetSRID(ST_MakePoint($10, $9), 4326)::geography,
 			$12, $13, $14, $15::jsonb, $16,
 			$17, NULLIF($18, '')::uuid,
-			$19, $20, $21, $22, $23, $24, $25, $26
+			$19, $20, $21, $22, $23, $24, $25, $26,
+			$27, $28, $29, $30, $31, $32, $33, $34
 		)
 		RETURNING created_at, updated_at`
 
@@ -51,6 +54,8 @@ func (r *TripRepository) Create(ctx context.Context, t *domain.Trip) error {
 		t.CancelReason, t.CancelledBy,
 		requestedAt, t.AssignedAt, t.ArrivingAt, t.StartedAt, t.CompletedAt, t.CancelledAt,
 		t.VoucherCode, t.DiscountIDR,
+		t.CargoDescription, t.CargoRecipientName, t.CargoRecipientPhone, t.BoatType,
+		t.PointsEarned, t.PointsRedeemed, t.PointsDiscountIDR, t.DriverFareIDR,
 	).Scan(&t.CreatedAt, &t.UpdatedAt); err != nil {
 		// Dua request pemesanan paralel dari penumpang yang sama tiba di sini
 		// bersamaan; index unik parsial menolak yang kedua agar hanya ada satu
@@ -102,12 +107,13 @@ func (r *TripRepository) UpdateStatus(ctx context.Context, t *domain.Trip, expec
 		    started_at   = COALESCE(started_at, $7),
 		    completed_at = COALESCE(completed_at, $8),
 		    cancelled_at = COALESCE(cancelled_at, $9),
+		    points_earned = $11,
 		    updated_at   = now()
 		WHERE id = $1::uuid AND status = $10`
 	result, err := r.db.ExecContext(ctx, query,
 		t.ID, string(t.Status), t.CancelReason, t.CancelledBy,
 		t.AssignedAt, t.ArrivingAt, t.StartedAt, t.CompletedAt, t.CancelledAt,
-		string(expected))
+		string(expected), t.PointsEarned)
 	if err != nil {
 		return fmt.Errorf("ubah status trip: %w", err)
 	}

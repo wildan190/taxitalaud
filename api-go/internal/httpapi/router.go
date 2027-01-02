@@ -39,7 +39,7 @@ type Deps struct {
 	Hub           *realtime.Hub
 	Auth          *auth.Service
 	Geofence      *geofence.Service
-	Geocode       *geocode.Client
+	Geocode       geocode.Geocoder
 	Trips         *trips.Service
 	Drivers       *drivers.Service
 	Admin         *admin.Service
@@ -47,6 +47,7 @@ type Deps struct {
 	POIs          domain.POIRepository
 	Announcements domain.AnnouncementRepository
 	Vouchers      domain.VoucherRepository
+	Points        domain.PointRepository
 	Devices       domain.DeviceTokenRepository
 	Idempotency   domain.IdempotencyStore
 	RateLimiter   domain.RateLimiter
@@ -155,6 +156,14 @@ func New(deps Deps) http.Handler {
 				r.Get("/trips/history", s.tripHistory)
 				r.Post("/trips/{tripId}/rating", s.rateTrip)
 				r.Post("/trips/{tripId}/payment/intent", s.createPaymentIntent)
+				// Dompet saldo: saldo, riwayat top-up, dan top-up via Midtrans.
+				r.Get("/wallet", s.walletSummary)
+				r.Get("/wallet/topups", s.listWalletTopUps)
+				r.Post("/wallet/topups", s.createTopUpIntent)
+				r.Get("/wallet/topups/{topUpId}", s.getTopUp)
+				// Poin bonus: saldo dan riwayat mutasi.
+				r.Get("/wallet/points", s.pointsSummary)
+				r.Get("/wallet/points/history", s.listPointsHistory)
 			})
 
 			// --- Driver ---
@@ -198,6 +207,7 @@ func New(deps Deps) http.Handler {
 				r.Post("/admin/vouchers", s.adminCreateVoucher)
 				r.Put("/admin/vouchers/{voucherId}", s.adminUpdateVoucher)
 				r.Delete("/admin/vouchers/{voucherId}", s.adminDeleteVoucher)
+				r.Get("/admin/topups", s.adminTopUps)
 			})
 		})
 	})
