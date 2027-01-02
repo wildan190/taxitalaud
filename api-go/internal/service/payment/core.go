@@ -27,6 +27,9 @@ const (
 	coreChargePath = "/v2/charge"
 	// coreTimeout membatasi lama menunggu balasan Core API.
 	coreTimeout = 10 * time.Second
+	// coreErrorSnippetMax membatasi panjang potongan body galat Midtrans yang
+	// dicantumkan pada log.
+	coreErrorSnippetMax = 300
 )
 
 // CoreChargeParams adalah input pembuatan transaksi Core API.
@@ -127,6 +130,7 @@ type coreCustomerDetails struct {
 
 // coreResponse memuat field balasan /v2/charge yang kami pakai.
 type coreResponse struct {
+	StatusCode        string `json:"status_code"`
 	PaymentType       string `json:"payment_type"`
 	TransactionStatus string `json:"transaction_status"`
 	StatusMessage     string `json:"status_message"`
@@ -186,7 +190,7 @@ func (c *coreCharge) Charge(ctx context.Context, params CoreChargeParams) (CoreC
 		return CoreChargeResult{}, fmt.Errorf("balasan Core API tidak valid: %w", err)
 	}
 	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
-		err := fmt.Errorf("Core API menolak transaksi (status %d): %s", resp.StatusCode, coreErrorMessage(parsed))
+		err := fmt.Errorf("Core API menolak transaksi (status %d): %s", resp.StatusCode, coreErrorMessage(parsed, raw))
 		c.warn(err)
 		return CoreChargeResult{}, err
 	}
@@ -302,13 +306,25 @@ func parseMidtransExpiry(raw string) *time.Time {
 // midtransLocation adalah zona waktu Midtrans (GMT+7).
 var midtransLocation = time.FixedZone("WIB", 7*60*60)
 
-// coreErrorMessage mengambil pesan galat dari balasan Core API bila ada.
-func coreErrorMessage(resp coreResponse) string {
+// coreErrorMessage mengambil pesan galat dari balasan Core API. Bila Midtrans
+// tidak mengirim pesan terstruktur (mis. 401 karena kredensial tidak cocok
+// dengan lingkungan), potongan body mentah disertakan agar penyebabnya terlihat
+// di log. Nilai ini tidak pernah diteruskan ke klien.
+func coreErrorMessage(resp coreResponse, raw []byte) string {
 	if len(resp.ErrorMessages) > 0 {
 		return strings.Join(resp.ErrorMessages, "; ")
 	}
 	if msg := strings.TrimSpace(resp.StatusMessage); msg != "" {
 		return msg
+	}
+	if code := strings.TrimSpace(resp.StatusCode); code != "" {
+		return "status " + code + " tanpa pesan dari Midtrans"
+	}
+	if snippet := strings.TrimSpace(string(raw)); snippet != "" {
+		if len(snippet) > coreErrorSnippetMax {
+			snippet = snippet[:coreErrorSnippetMax]
+		}
+		return snippet
 	}
 	return "tidak ada detail"
 }
