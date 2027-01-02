@@ -112,6 +112,10 @@ services:
       - MIDTRANS_SERVER_KEY=${MIDTRANS_SERVER_KEY:-}
       - MIDTRANS_CLIENT_KEY=${MIDTRANS_CLIENT_KEY:-}
       - MIDTRANS_IS_PRODUCTION=${MIDTRANS_IS_PRODUCTION:-false}
+      # Verifikasi login Google penumpang via Firebase Authentication. Isi dengan
+      # project ID Firebase (mis. taxitalaud) di Environment Variables Coolify.
+      # Bila kosong, endpoint /api/v1/auth/google menolak dengan pesan jelas.
+      - FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID:-}
       # Bootstrap akun ADMIN pertama (opsional, idempoten).
       - ADMIN_EMAIL=${ADMIN_EMAIL:-}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
