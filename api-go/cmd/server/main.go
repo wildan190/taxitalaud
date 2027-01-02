@@ -93,9 +93,12 @@ func run() error {
 	auditRepo := postgres.NewAuditRepository(db)
 	idempotencyStore := postgres.NewIdempotencyStore(db)
 
-	// Bootstrap akun ADMIN pertama bila dikonfigurasi melalui env.
+	// Bootstrap akun ADMIN pertama bila dikonfigurasi melalui env. Kegagalan di
+	// sini tidak boleh menghentikan server: biarkan API tetap melayani agar
+	// Coolify tidak me-restart berulang (crash loop). Admin tetap dapat dibuat
+	// manual lewat panel admin bila perlu.
 	if err := bootstrapAdmin(ctx, cfg, users, log); err != nil {
-		return err
+		log.Warn("bootstrap akun admin gagal (diabaikan agar server tetap berjalan)", "error", err)
 	}
 
 	// --- Port Redis & realtime ---
@@ -229,15 +232,32 @@ func run() error {
 // dipakai pada deploy baru. Fungsi ini idempoten: bila ADMIN_EMAIL kosong atau
 // akun dengan email tersebut sudah ada, tidak ada yang diubah.
 func bootstrapAdmin(ctx context.Context, cfg *config.Config, users domain.UserRepository, log *slog.Logger) error {
-	if strings.TrimSpace(cfg.AdminEmail) == "" {
+	email := strings.TrimSpace(cfg.AdminEmail)
+	if email == "" {
 		return nil
 	}
 
-	if _, err := users.ByLogin(ctx, cfg.AdminEmail); err == nil {
-		log.Info("bootstrap admin dilewati: akun sudah ada", "email", cfg.AdminEmail)
+	// Idempoten: lewati bila akun dengan email ini sudah ada.
+	if _, err := users.ByLogin(ctx, email); err == nil {
+		log.Info("bootstrap admin dilewati: akun sudah ada", "email", email)
 		return nil
 	} else if domain.AsAPIError(err).Code != domain.CodeNotFound {
 		return fmt.Errorf("memeriksa akun admin: %w", err)
+	}
+
+	// Kolom `phone` juga unik. Bila nomor yang dikonfigurasi sudah dipakai akun
+	// lain (mis. hasil registrasi atau seed), jangan sampai INSERT melanggar
+	// unique constraint — hal itu membuat server exit(1) dan crash loop di
+	// Coolify. Dalam kasus itu akun admin tetap dibuat, namun tanpa nomor, agar
+	// email yang dikonfigurasi tetap dapat dipakai untuk login.
+	phone := strings.TrimSpace(cfg.AdminPhone)
+	if phone != "" {
+		if _, err := users.ByLogin(ctx, phone); err == nil {
+			log.Warn("bootstrap admin: nomor sudah dipakai akun lain, admin dibuat tanpa nomor", "phone", phone)
+			phone = ""
+		} else if domain.AsAPIError(err).Code != domain.CodeNotFound {
+			return fmt.Errorf("memeriksa nomor admin: %w", err)
+		}
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(cfg.AdminPassword), cfg.BcryptCost)
@@ -247,8 +267,8 @@ func bootstrapAdmin(ctx context.Context, cfg *config.Config, users domain.UserRe
 
 	user := &domain.User{
 		ID:           uuid.NewString(),
-		Email:        cfg.AdminEmail,
-		Phone:        cfg.AdminPhone,
+		Email:        email,
+		Phone:        phone,
 		PasswordHash: string(hash),
 		FullName:     cfg.AdminName,
 		Roles:        []domain.Role{domain.RoleAdmin},
@@ -258,6 +278,6 @@ func bootstrapAdmin(ctx context.Context, cfg *config.Config, users domain.UserRe
 	if err := users.Create(ctx, user); err != nil {
 		return fmt.Errorf("membuat akun admin: %w", err)
 	}
-	log.Info("akun admin awal dibuat", "email", cfg.AdminEmail)
+	log.Info("akun admin awal dibuat", "email", email)
 	return nil
 }
