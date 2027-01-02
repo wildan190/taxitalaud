@@ -61,6 +61,10 @@ export function useApi() {
   const config = useRuntimeConfig()
   const baseURL = config.public.apiBase as string
   const auth = useAuth()
+  // Ditangkap saat setup: handler `useAsyncData` dijalankan tanpa konteks Nuxt,
+  // sehingga `useNuxtApp()`/`navigateTo()` di dalamnya akan gagal bila dipanggil
+  // langsung. `nuxtApp` ini dipakai untuk masuk kembali ke konteks tersebut.
+  const nuxtApp = useNuxtApp()
 
   /**
    * Menjalankan permintaan HTTP dengan penanganan 401 satu kali.
@@ -86,6 +90,16 @@ export function useApi() {
         const refreshed = await auth.refresh()
         if (refreshed) {
           return request<T>(path, options, false)
+        }
+
+        // Sesi tidak dapat dipulihkan (refresh token juga kedaluwarsa). Saat SSR,
+        // `auth.refresh()` sudah menghapus cookie sesi pada respons ini. Bila
+        // halaman tetap dirender, klien tak lagi memiliki cookie sehingga
+        // middleware mengalihkan ke /login — memicu "Hydration ... contains
+        // mismatches" karena DOM klien (login) berbeda dari HTML SSR (dashboard).
+        // Alihkan dari sisi server agar keduanya berakhir di halaman login.
+        if (import.meta.server) {
+          await nuxtApp.runWithContext(() => navigateTo('/login'))
         }
       }
 
