@@ -8,9 +8,11 @@ name: CD
 # (lihat infra/compose/docker-compose.coolify.yml).
 #
 # Pemicu:
-#   - push ke `master` → tag `latest`, `master`, dan `sha-<pendek>` (untuk Coolify)
-#   - tag versi `v*`   → tag semver (`1.2.0`, `1.2`) + `latest`
+#   - tag versi `v*`   → tag semver (`1.2.0`, `1.2`) + `latest` + `sha-<pendek>`
 #   - manual lewat tab Actions (workflow_dispatch)
+#
+# Sengaja TIDAK dipicu oleh push ke `master`: agar Coolify hanya menarik image
+# setelah build GitHub Actions selesai (lewat webhook), bukan pada tiap push.
 #
 # Deploy: server/Coolify menarik image lalu restart (tanpa build):
 #   docker compose --env-file .env -f infra/compose/docker-compose.prod.yml pull
@@ -18,8 +20,6 @@ name: CD
 # ---------------------------------------------------------------------------
 on:
   push:
-    branches:
-      - master
     tags:
       - 'v*'
   workflow_dispatch:
@@ -70,7 +70,6 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest
-            type=ref,event=branch
             type=sha,format=short
 
       - name: Build & push
@@ -125,7 +124,6 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest
-            type=ref,event=branch
             type=sha,format=short
 
       - name: Build & push
