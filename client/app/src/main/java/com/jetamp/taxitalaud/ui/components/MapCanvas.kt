@@ -141,7 +141,11 @@ private fun renderMap(
                 outlinePaint.strokeWidth = 2f
             }
             mapView.overlays.add(polygon)
-            focusPoints.addAll(points)
+            // Polygon geofence sengaja TIDAK ikut menentukan fokus kamera: bila
+            // seluruh titiknya dipakai, kamera akan selalu menampilkan seantero
+            // Talaud sehingga tidak pernah bergerak ke titik jemput/driver.
+            // Geofence hanya jadi overlay; bbox-nya dipakai sebagai cadangan saat
+            // peta benar-benar kosong (lihat fitToContent).
         }
     }
 
