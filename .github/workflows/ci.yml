@@ -26,9 +26,9 @@ jobs:
       run:
         working-directory: api-go
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: api-go/go.mod
           cache-dependency-path: api-go/go.sum
@@ -72,7 +72,7 @@ jobs:
 
       - name: Unggah artefak cakupan
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: api-go-coverage
           path: api-go/coverage.out
@@ -89,14 +89,14 @@ jobs:
       run:
         working-directory: client
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       - name: Unit test (JUnit)
         run: ./gradlew testDebugUnitTest --console=plain
@@ -106,7 +106,7 @@ jobs:
 
       - name: Unggah artefak APK debug
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: app-debug-apk
           path: client/app/build/outputs/apk/debug/*.apk
@@ -122,12 +122,12 @@ jobs:
       run:
         working-directory: admin-taxitalaud
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Pasang pnpm
         run: npm install -g pnpm@10
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: pnpm
@@ -161,7 +161,7 @@ jobs:
 
       - name: Unggah artefak cakupan admin
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: admin-coverage
           path: admin-taxitalaud/coverage/
@@ -178,12 +178,12 @@ jobs:
       run:
         working-directory: admin-taxitalaud
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Pasang pnpm
         run: npm install -g pnpm@10
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: pnpm
@@ -244,9 +244,9 @@ jobs:
       E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL || 'admin@taxitalaud.test' }}
       E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD || 'Admin#2026' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: api-go/go.mod
           cache-dependency-path: api-go/go.sum
@@ -254,7 +254,7 @@ jobs:
       - name: Pasang pnpm
         run: npm install -g pnpm@10
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: pnpm
@@ -289,7 +289,7 @@ jobs:
 
       - name: Unggah laporan Playwright
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: playwright-report
           path: |
@@ -311,14 +311,14 @@ jobs:
       run:
         working-directory: client
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       - name: Aktifkan KVM untuk emulator
         run: |
@@ -327,7 +327,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Cache AVD
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.android/avd
           key: avd-${{ runner.os }}-api34-x86_64
@@ -381,19 +381,19 @@ jobs:
       JWT_SECRET: ci-only-e2e-jwt-6b1f4a9c2e7d4850
       APP_ENV: development
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: api-go/go.mod
           cache-dependency-path: api-go/go.sum
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       - name: Aktifkan KVM untuk emulator
         run: |
@@ -407,7 +407,7 @@ jobs:
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       - name: Cache AVD
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.android/avd
           key: avd-${{ runner.os }}-api34-x86_64
