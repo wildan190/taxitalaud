@@ -176,6 +176,7 @@ private fun TalaudApp(
                     update = update,
                     downloading = updateState.downloading,
                     downloaded = updateState.downloaded,
+                    progress = updateState.progress,
                     onDownload = updateViewModel::download,
                     onInstall = updateViewModel::install,
                     onOpenRelease = { openUrlInBrowser(context, update.releaseUrl) },

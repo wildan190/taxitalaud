@@ -2,11 +2,13 @@ package com.jetamp.taxitalaud.ui.update
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -15,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.jetamp.taxitalaud.data.model.AppUpdate
+import kotlin.math.roundToInt
 
 // Dialog pembaruan aplikasi: menampilkan versi baru + catatan rilis, lalu
 // mengunduh APK dari GitHub Releases dan memasangnya. Bila APK per-ABI tidak
@@ -24,6 +27,7 @@ fun UpdateDialog(
     update: AppUpdate,
     downloading: Boolean,
     downloaded: Boolean,
+    progress: Float?,
     onDownload: () -> Unit,
     onInstall: () -> Unit,
     onOpenRelease: () -> Unit,
@@ -49,6 +53,10 @@ fun UpdateDialog(
                             .heightIn(max = 220.dp)
                             .verticalScroll(rememberScrollState()),
                     )
+                }
+                if (downloading) {
+                    Spacer(Modifier.height(16.dp))
+                    UpdateProgress(progress)
                 }
             }
         },
@@ -83,4 +91,31 @@ fun UpdateDialog(
             }
         },
     )
+}
+
+// Bar indikator kemajuan unduhan. Bila persentase belum diketahui (ukuran total
+// belum terbaca), tampilkan indikator bergulir tanpa nilai.
+@Composable
+private fun UpdateProgress(progress: Float?) {
+    Column {
+        if (progress == null) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("update_progress"),
+            )
+        } else {
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("update_progress"),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "${(progress * 100).roundToInt()}%",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
 }

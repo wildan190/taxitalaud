@@ -52,6 +52,25 @@ class UpdateInstaller(private val context: Context) {
         registerReceiver(downloadId, onReady)
     }
 
+    // Kemajuan unduhan dalam rentang 0f..1f. Mengembalikan null bila ukuran
+    // total belum diketahui sehingga UI menampilkan indikator tanpa nilai.
+    fun progress(): Float? {
+        if (downloadId == INVALID_ID) return null
+        val query = DownloadManager.Query().setFilterById(downloadId)
+        downloads.query(query)?.use { cursor ->
+            if (!cursor.moveToFirst()) return null
+            val downloaded = cursor.getLong(
+                cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR),
+            )
+            val total = cursor.getLong(
+                cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES),
+            )
+            if (total <= 0L) return null
+            return (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+        }
+        return null
+    }
+
     // Membuka pemasang paket untuk APK yang sudah diunduh. Mengembalikan false
     // bila berkas belum siap (UI dapat menawarkan unduh ulang).
     fun installDownloaded(): Boolean {

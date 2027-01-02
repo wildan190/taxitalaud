@@ -7,6 +7,7 @@ import com.jetamp.taxitalaud.data.model.AppUpdate
 import com.jetamp.taxitalaud.data.repo.UpdateChecker
 import com.jetamp.taxitalaud.di.AppGraph
 import com.jetamp.taxitalaud.platform.UpdateInstaller
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,6 +19,8 @@ data class UpdateUiState(
     val update: AppUpdate? = null,
     val downloading: Boolean = false,
     val downloaded: Boolean = false,
+    // Kemajuan unduhan 0f..1f; null berarti belum diketahui (indikator tanpa nilai).
+    val progress: Float? = null,
     // Pengguna diminta mengizinkan "pasang aplikasi tidak dikenal" lebih dulu.
     val needsPermission: Boolean = false,
     val message: String? = null,
@@ -52,20 +55,33 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // Mengunduh APK pembaruan memakai DownloadManager.
+    // Mengunduh APK pembaruan memakai DownloadManager lalu memantau kemajuannya.
     fun download() {
         val update = _state.value.update ?: return
         if (update.apkUrl.isBlank()) {
             _state.update { it.copy(message = "Tautan APK tidak tersedia untuk perangkat ini.") }
             return
         }
-        _state.update { it.copy(downloading = true, message = null) }
-        runCatching {
+        _state.update { it.copy(downloading = true, progress = null, message = null) }
+        val started = runCatching {
             installer.download(update) {
-                _state.update { it.copy(downloading = false, downloaded = true) }
+                _state.update { it.copy(downloading = false, downloaded = true, progress = 1f) }
             }
-        }.onFailure {
+        }.isSuccess
+        if (!started) {
             _state.update { it.copy(downloading = false, message = "Gagal mengunduh pembaruan.") }
+            return
+        }
+        monitorProgress()
+    }
+
+    // Menanyakan kemajuan unduhan secara berkala sampai unduhan selesai.
+    private fun monitorProgress() {
+        viewModelScope.launch {
+            while (_state.value.downloading) {
+                installer.progress()?.let { value -> _state.update { it.copy(progress = value) } }
+                delay(POLL_INTERVAL_MS)
+            }
         }
     }
 
@@ -92,5 +108,10 @@ class UpdateViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         installer.dispose()
+    }
+
+    private companion object {
+        // Selang penanyaan kemajuan unduhan dari DownloadManager.
+        const val POLL_INTERVAL_MS = 400L
     }
 }
