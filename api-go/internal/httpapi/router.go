@@ -12,6 +12,7 @@ import (
 	"github.com/jetamp/taxi-talaud/api-go/docs"
 	"github.com/jetamp/taxi-talaud/api-go/internal/config"
 	"github.com/jetamp/taxi-talaud/api-go/internal/domain"
+	"github.com/jetamp/taxi-talaud/api-go/internal/platform/googleid"
 	"github.com/jetamp/taxi-talaud/api-go/internal/platform/httpx"
 	"github.com/jetamp/taxi-talaud/api-go/internal/platform/middleware"
 	"github.com/jetamp/taxi-talaud/api-go/internal/realtime"
@@ -38,6 +39,7 @@ type Deps struct {
 	Redis         *redis.Client
 	Hub           *realtime.Hub
 	Auth          *auth.Service
+	Google        googleid.Verifier
 	Geofence      *geofence.Service
 	Geocode       geocode.Geocoder
 	Trips         *trips.Service
@@ -107,6 +109,7 @@ func New(deps Deps) http.Handler {
 
 		r.With(authLimit).Post("/auth/login", s.login)
 		r.With(authLimit).Post("/auth/register", s.register)
+		r.With(authLimit).Post("/auth/google", s.googleLogin)
 		r.With(authLimit).Post("/auth/refresh", s.refresh)
 		r.With(middleware.RateLimit(deps.RateLimiter, "otp", 10, time.Minute, middleware.RateLimitByIP)).
 			Post("/auth/otp/request", s.requestOTP)

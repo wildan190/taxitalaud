@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -64,10 +66,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jetamp.taxitalaud.BuildConfig
 import com.jetamp.taxitalaud.ui.components.BrandLogo
 import com.jetamp.taxitalaud.ui.components.MessageBanner
 import com.jetamp.taxitalaud.ui.theme.Orange
 import com.jetamp.taxitalaud.ui.theme.OrangeLight
+import kotlinx.coroutines.launch
 
 private val AuthTabs = listOf("Masuk", "Daftar")
 
@@ -93,6 +97,10 @@ fun LoginScreen(viewModel: AuthViewModel) {
     var vehicleBrand by remember { mutableStateOf("") }
     var vehicleColor by remember { mutableStateOf("") }
     var canServeDelivery by remember { mutableStateOf(false) }
+
+    // Dipakai untuk memulai alur Google Sign-In (Credential Manager) dari UI.
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     Box(
         modifier = Modifier
@@ -208,6 +216,30 @@ fun LoginScreen(viewModel: AuthViewModel) {
                                 },
                             )
                         }
+                    }
+
+                    // Login/daftar penumpang lewat Google. Disembunyikan saat
+                    // pendaftaran driver karena Google hanya untuk penumpang.
+                    if (tab == 0 || !asDriver) {
+                        Spacer(Modifier.height(18.dp))
+                        AuthDivider()
+                        Spacer(Modifier.height(14.dp))
+                        GoogleSignInButton(
+                            loading = state.loading,
+                            onClick = {
+                                scope.launch {
+                                    runCatching {
+                                        requestGoogleIdToken(context, BuildConfig.GOOGLE_WEB_CLIENT_ID)
+                                    }
+                                        .onSuccess { viewModel.loginWithGoogle(it) }
+                                        .onFailure {
+                                            viewModel.reportError(
+                                                it.message ?: "Gagal login dengan Google.",
+                                            )
+                                        }
+                                }
+                            },
+                        )
                     }
                 }
             }

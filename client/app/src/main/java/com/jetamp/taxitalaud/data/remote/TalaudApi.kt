@@ -12,6 +12,7 @@ import com.jetamp.taxitalaud.data.model.EstimateResponse
 import com.jetamp.taxitalaud.data.model.Geofence
 import com.jetamp.taxitalaud.data.model.GeoPlace
 import com.jetamp.taxitalaud.data.model.GeoSearchResponse
+import com.jetamp.taxitalaud.data.model.GoogleLoginRequest
 import com.jetamp.taxitalaud.data.model.LocationAck
 import com.jetamp.taxitalaud.data.model.LocationBody
 import com.jetamp.taxitalaud.data.model.LoginRequest
@@ -58,6 +59,9 @@ interface TalaudApi {
 
     @POST("api/v1/auth/register")
     suspend fun register(@Body body: RegisterRequest): AuthSession
+
+    @POST("api/v1/auth/google")
+    suspend fun googleLogin(@Body body: GoogleLoginRequest): AuthSession
 
     @POST("api/v1/auth/otp/request")
     suspend fun otpRequest(@Body body: OtpRequestBody): OtpRequestResponse

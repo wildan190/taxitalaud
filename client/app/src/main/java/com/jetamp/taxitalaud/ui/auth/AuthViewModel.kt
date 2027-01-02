@@ -66,6 +66,25 @@ class AuthViewModel(
         }
     }
 
+    // Login atau daftar penumpang lewat Google memakai ID token dari perangkat.
+    fun loginWithGoogle(idToken: String) {
+        if (idToken.isBlank()) {
+            _state.update { it.copy(error = "ID token Google tidak tersedia.") }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null, info = null) }
+            runCatching { repo.loginWithGoogle(idToken) }
+                .onSuccess { applySession(it) }
+                .onFailure { fail(it) }
+        }
+    }
+
+    // Menampilkan pesan galat dari alur di luar ViewModel (mis. Google Sign-In).
+    fun reportError(message: String) {
+        _state.update { it.copy(loading = false, error = message) }
+    }
+
     // Mendaftarkan akun baru (penumpang atau driver); server langsung menerbitkan sesi.
     fun register(input: RegisterInput) {
         if (input.fullName.isBlank() || input.email.isBlank() || input.phone.isBlank()) {

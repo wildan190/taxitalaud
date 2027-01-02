@@ -23,10 +23,10 @@ val hasReleaseSigning = listOf(
 
 // Versi aplikasi dapat ditimpa lewat opsi Gradle -PappVersionName / -PappVersionCode.
 // .github/workflows/android-release.yml mengisinya dari nama tag rilis sehingga
-// versionName APK selalu sama dengan tag (mis. tag `v1.9.0` -> "1.9.0" / 10900).
+// versionName APK selalu sama dengan tag (mis. tag `v1.10.0` -> "1.10.0" / 11000).
 // Nilai baku di bawah hanya dipakai untuk build lokal / tanpa tag.
-val appVersionName = (findProperty("appVersionName") as String?) ?: "1.9.0"
-val appVersionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 10_900
+val appVersionName = (findProperty("appVersionName") as String?) ?: "1.10.0"
+val appVersionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 11_000
 
 android {
     namespace = "com.jetamp.taxitalaud"
@@ -42,6 +42,15 @@ android {
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Client ID OAuth (tipe Web) dari google-services.json. Dipakai sebagai
+        // serverClientId saat meminta ID token Google Sign-In; backend memvalidasi
+        // klaim `aud` token terhadap client ID yang sama.
+        buildConfigField(
+            "String",
+            "GOOGLE_WEB_CLIENT_ID",
+            "\"913143241134-sl8ah3tt6a75i0ss36uqfu09ueovr074.apps.googleusercontent.com\"",
+        )
     }
 
     // Tanda tangan rilis hanya dibuat bila keystore tersedia (lihat variabel di
@@ -134,6 +143,10 @@ dependencies {
     // Firebase Cloud Messaging (notifikasi push). Versi dikelola Firebase BoM.
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    // Google Sign-In penumpang (Credential Manager + Google ID token).
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

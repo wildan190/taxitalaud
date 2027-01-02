@@ -21,6 +21,7 @@ import (
 	"github.com/jetamp/taxi-talaud/api-go/internal/config"
 	"github.com/jetamp/taxi-talaud/api-go/internal/domain"
 	"github.com/jetamp/taxi-talaud/api-go/internal/httpapi"
+	"github.com/jetamp/taxi-talaud/api-go/internal/platform/googleid"
 	"github.com/jetamp/taxi-talaud/api-go/internal/platform/logger"
 	"github.com/jetamp/taxi-talaud/api-go/internal/platform/postgres"
 	"github.com/jetamp/taxi-talaud/api-go/internal/platform/redisx"
@@ -137,6 +138,12 @@ func run() error {
 		ExposeDevOTP:   !cfg.AppEnv.IsProduction(),
 	})
 
+	// Verifikasi ID token Google Sign-In penumpang (login/daftar dengan Google).
+	googleVerifier := googleid.New(cfg.GoogleOAuthClientID, nil)
+	if strings.TrimSpace(cfg.GoogleOAuthClientID) == "" {
+		log.Warn("GOOGLE_OAUTH_CLIENT_ID belum diisi; login dengan Google dinonaktifkan")
+	}
+
 	geofenceService := geofence.New(geofenceRepo, clock, 0)
 
 	// Geocoding alamat: Google Maps dipakai lebih dahulu bila API key tersedia,
@@ -203,6 +210,7 @@ func run() error {
 		Redis:         rdb,
 		Hub:           hub,
 		Auth:          authService,
+		Google:        googleVerifier,
 		Geofence:      geofenceService,
 		Geocode:       geocoder,
 		Trips:         tripsService,

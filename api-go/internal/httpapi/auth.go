@@ -98,6 +98,36 @@ func (s *server) register(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, r, http.StatusCreated, toAuthSession(session, s.deps.Config.AccessTokenTTL))
 }
 
+type googleLoginRequest struct {
+	IDToken string `json:"id_token"`
+}
+
+// googleLogin menukar ID token Google dengan sesi. Akun penumpang dibuat
+// otomatis bila emailnya belum terdaftar (login atau daftar lewat Google).
+func (s *server) googleLogin(w http.ResponseWriter, r *http.Request) {
+	var req googleLoginRequest
+	if err := httpx.Decode(r, &req); err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	ident, err := s.deps.Google.Verify(r.Context(), req.IDToken)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	session, err := s.deps.Auth.LoginWithGoogle(r.Context(), auth.GoogleIdentity{
+		Subject:       ident.Subject,
+		Email:         ident.Email,
+		Name:          ident.Name,
+		EmailVerified: ident.EmailVerified,
+	})
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	httpx.JSON(w, r, http.StatusOK, toAuthSession(session, s.deps.Config.AccessTokenTTL))
+}
+
 type otpRequestBody struct {
 	Phone string `json:"phone"`
 }

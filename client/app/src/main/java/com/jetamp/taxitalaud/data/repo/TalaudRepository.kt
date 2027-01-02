@@ -12,6 +12,7 @@ import com.jetamp.taxitalaud.data.model.EstimateResponse
 import com.jetamp.taxitalaud.data.model.GeoPoint
 import com.jetamp.taxitalaud.data.model.Geofence
 import com.jetamp.taxitalaud.data.model.GeoPlace
+import com.jetamp.taxitalaud.data.model.GoogleLoginRequest
 import com.jetamp.taxitalaud.data.model.LocationAck
 import com.jetamp.taxitalaud.data.model.LocationBody
 import com.jetamp.taxitalaud.data.model.LoginRequest
@@ -72,6 +73,10 @@ class TalaudRepository(
     // --- Auth ---
     suspend fun login(login: String, password: String, role: String? = null): AuthSession =
         call { api.login(LoginRequest(login.trim(), password, role)) }
+
+    // Login atau daftar penumpang lewat Google memakai ID token dari perangkat.
+    suspend fun loginWithGoogle(idToken: String): AuthSession =
+        call { api.googleLogin(GoogleLoginRequest(idToken)) }
 
     suspend fun register(
         fullName: String,

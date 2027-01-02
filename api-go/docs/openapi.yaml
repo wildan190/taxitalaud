@@ -138,6 +138,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/v1/auth/google:
+    post:
+      tags: [Auth]
+      summary: Login atau daftar penumpang lewat Google
+      description: >-
+        Menerima ID token Google dari aplikasi Android (Credential Manager).
+        Server memverifikasi token ke Google dan mencocokkan klaim `aud` dengan
+        client ID OAuth yang dikonfigurasi (GOOGLE_OAUTH_CLIENT_ID). Bila email
+        sudah terdaftar, sesi diterbitkan untuk akun tersebut; bila belum, akun
+        penumpang baru dibuat lalu sesi langsung diterbitkan.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoogleLoginRequest'
+      responses:
+        '200':
+          description: Login/daftar Google berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Akun terdaftar namun sedang tidak aktif
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/v1/auth/otp/request:
     post:
       tags: [Auth]
@@ -1686,6 +1719,16 @@ components:
           allOf:
             - $ref: '#/components/schemas/Role'
           description: Peran aktif yang diminta saat login (opsional).
+
+    GoogleLoginRequest:
+      type: object
+      required: [id_token]
+      properties:
+        id_token:
+          type: string
+          description: >-
+            ID token Google (JWT) dari Credential Manager, dengan `aud` sama
+            dengan client ID OAuth (tipe Web) aplikasi.
 
     RegisterRequest:
       type: object
