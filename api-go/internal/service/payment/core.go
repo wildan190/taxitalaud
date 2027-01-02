@@ -130,7 +130,6 @@ type coreCustomerDetails struct {
 
 // coreResponse memuat field balasan /v2/charge yang kami pakai.
 type coreResponse struct {
-	StatusCode        string `json:"status_code"`
 	PaymentType       string `json:"payment_type"`
 	TransactionStatus string `json:"transaction_status"`
 	StatusMessage     string `json:"status_message"`
@@ -204,7 +203,28 @@ func (c *coreCharge) Charge(ctx context.Context, params CoreChargeParams) (CoreC
 }
 
 func (c *coreCharge) warn(err error) {
-	c.log.Warn("permintaan Core API gagal", "error", err)
+	// host dan key_env memudahkan mengenali ketidakcocokan mode dan kunci:
+	// kunci Sandbox hanya berlaku pada host sandbox, dan sebaliknya. key_env
+	// hanya menandai lingkungan asal kunci, bukan nilainya.
+	c.log.Warn("permintaan Core API gagal",
+		"error", err,
+		"host", c.baseURL,
+		"key_env", keyEnvironment(c.serverKey),
+	)
+}
+
+// keyEnvironment menebak lingkungan asal Server Key Midtrans dari awalannya.
+// Nilainya dipakai semata untuk log diagnostik sehingga ketidakcocokan mode
+// langsung terlihat tanpa mengungkap kunci rahasia.
+func keyEnvironment(serverKey string) string {
+	switch {
+	case strings.HasPrefix(serverKey, "SB-Mid-"):
+		return "sandbox"
+	case strings.HasPrefix(serverKey, "Mid-"):
+		return "production"
+	default:
+		return "unknown"
+	}
 }
 
 // buildCoreRequest menyusun body /v2/charge sesuai kanal. Mengembalikan galat
@@ -316,9 +336,6 @@ func coreErrorMessage(resp coreResponse, raw []byte) string {
 	}
 	if msg := strings.TrimSpace(resp.StatusMessage); msg != "" {
 		return msg
-	}
-	if code := strings.TrimSpace(resp.StatusCode); code != "" {
-		return "status " + code + " tanpa pesan dari Midtrans"
 	}
 	if snippet := strings.TrimSpace(string(raw)); snippet != "" {
 		if len(snippet) > coreErrorSnippetMax {
