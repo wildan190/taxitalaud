@@ -25,14 +25,17 @@ import com.jetamp.taxitalaud.data.model.PoiPage
 import com.jetamp.taxitalaud.data.model.RatingBody
 import com.jetamp.taxitalaud.data.model.RatingResponse
 import com.jetamp.taxitalaud.data.model.RefreshBody
+import com.jetamp.taxitalaud.data.model.RegisterDeviceBody
 import com.jetamp.taxitalaud.data.model.RegisterRequest
 import com.jetamp.taxitalaud.data.model.RouteResponse
 import com.jetamp.taxitalaud.data.model.SwitchRoleBody
 import com.jetamp.taxitalaud.data.model.TripPage
 import com.jetamp.taxitalaud.data.model.TripResponse
 import com.jetamp.taxitalaud.data.model.TripStatusBody
+import com.jetamp.taxitalaud.data.model.UnregisterDeviceBody
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.HTTP
 import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Path
@@ -65,6 +68,16 @@ interface TalaudApi {
 
     @GET("api/v1/auth/me")
     suspend fun me(): MeResponse
+
+    // --- Perangkat (token FCM) ---
+    // Mendaftarkan token push perangkat agar backend dapat mengirim notifikasi.
+    @POST("api/v1/devices")
+    suspend fun registerDevice(@Body body: RegisterDeviceBody)
+
+    // Menghapus token push perangkat. DELETE berbody memerlukan anotasi @HTTP
+    // karena Retrofit tidak mendukung body pada @DELETE.
+    @HTTP(method = "DELETE", path = "api/v1/devices", hasBody = true)
+    suspend fun unregisterDevice(@Body body: UnregisterDeviceBody)
 
     // --- Wilayah & referensi ---
     @GET("api/v1/geofence/talaud")

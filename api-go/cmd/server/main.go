@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -31,6 +32,7 @@ import (
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/geocode"
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/geofence"
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/payment"
+	"github.com/jetamp/taxi-talaud/api-go/internal/service/push"
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/routing"
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/trips"
 	"github.com/jetamp/taxi-talaud/api-go/migrations"
@@ -92,6 +94,7 @@ func run() error {
 	announcementRepo := postgres.NewAnnouncementRepository(db)
 	auditRepo := postgres.NewAuditRepository(db)
 	idempotencyStore := postgres.NewIdempotencyStore(db)
+	deviceTokens := postgres.NewDeviceTokenStore(db)
 
 	// Bootstrap akun ADMIN pertama bila dikonfigurasi melalui env. Kegagalan di
 	// sini tidak boleh menghentikan server: biarkan API tetap melayani agar
@@ -112,6 +115,12 @@ func run() error {
 	hub := realtime.NewHub(log)
 	defer hub.Close()
 
+	// Notifikasi push FCM: opsional. Bila kredensial service account tersedia,
+	// sender aktif dan publisher membungkus hub untuk mengirim push di samping
+	// event WebSocket; jika tidak, sender menjadi no-op.
+	pushSender := buildPushSender(cfg, deviceTokens, log)
+	publisher := push.NewPublisher(hub, pushSender, log)
+
 	// --- Layanan aplikasi ---
 	tokenManager := auth.NewTokenManager(
 		cfg.JWTSecret, cfg.JWTIssuer, cfg.AccessTokenTTL, cfg.RefreshTokenTTL, clock,
@@ -130,7 +139,7 @@ func run() error {
 	// tidak perlu mengisi latitude/longitude.
 	geocodeClient := geocode.New(cfg.GeocodeBaseURL, "taxi-talaud-api", log)
 
-	dispatchService := dispatch.New(tripRepo, geoIndex, offerStore, lockStore, hub, clock, dispatch.Options{
+	dispatchService := dispatch.New(tripRepo, geoIndex, offerStore, lockStore, publisher, clock, dispatch.Options{
 		SearchRadiusKM: cfg.DispatchSearchRadiusKM,
 		MaxRadiusKM:    cfg.DispatchMaxRadiusKM,
 		MaxCandidates:  cfg.DispatchMaxCandidates,
@@ -144,17 +153,17 @@ func run() error {
 		router = routing.NewOSRM(cfg.OSRMBaseURL, log)
 	}
 
-	tripsService := trips.New(tripRepo, pricingRepo, paymentRepo, users, driverRepo, geofenceService, dispatchService, hub, clock, trips.Options{
+	tripsService := trips.New(tripRepo, pricingRepo, paymentRepo, users, driverRepo, geofenceService, dispatchService, publisher, clock, trips.Options{
 		RoadFactor:      cfg.RoadFactor,
 		AverageSpeedKMH: cfg.AverageSpeedKMH,
 		Router:          router,
 	})
 
-	driversService := drivers.New(driverRepo, tripRepo, geoIndex, offerStore, dispatchService, geofenceService, hub, clock, drivers.Options{
+	driversService := drivers.New(driverRepo, tripRepo, geoIndex, offerStore, dispatchService, geofenceService, publisher, clock, drivers.Options{
 		HeartbeatTTL: cfg.DriverHeartbeatTTL,
 	})
 
-	adminService := admin.New(users, driverRepo, tripRepo, pricingRepo, paymentRepo, geofenceService, announcementRepo, poiRepo, auditRepo, geoIndex, hub, clock, log, admin.Options{
+	adminService := admin.New(users, driverRepo, tripRepo, pricingRepo, paymentRepo, geofenceService, announcementRepo, poiRepo, auditRepo, geoIndex, publisher, clock, log, admin.Options{
 		BcryptCost: cfg.BcryptCost,
 	})
 
@@ -184,6 +193,7 @@ func run() error {
 		Payments:      paymentService,
 		POIs:          poiRepo,
 		Announcements: announcementRepo,
+		Devices:       deviceTokens,
 		Idempotency:   idempotencyStore,
 		RateLimiter:   rateLimiter,
 		Verifier:      tokenManager,
@@ -226,6 +236,59 @@ func run() error {
 	}
 	log.Info("server berhenti")
 	return nil
+}
+
+// buildPushSender merakit pengirim notifikasi push FCM dari konfigurasi. Bila
+// kredensial tidak tersedia atau cacat, dikembalikan sender nonaktif (no-op)
+// agar server tetap berjalan tanpa fitur push.
+func buildPushSender(cfg *config.Config, tokens domain.DeviceTokenRepository, log *slog.Logger) domain.PushSender {
+	credsJSON := strings.TrimSpace(cfg.FCMServerCredentialsJSON)
+	if credsJSON == "" {
+		path := strings.TrimSpace(cfg.FCMServerCredentialsFile)
+		if path != "" {
+			content, err := os.ReadFile(path)
+			if err != nil {
+				log.Warn("baca kredensial FCM gagal, notifikasi push dinonaktifkan", "error", err, "file", path)
+				return push.NewDisabled(log)
+			}
+			credsJSON = string(content)
+		}
+	}
+	if credsJSON == "" {
+		log.Info("kredensial FCM tidak dikonfigurasi, notifikasi push dinonaktifkan")
+		return push.NewDisabled(log)
+	}
+
+	var creds struct {
+		ProjectID   string `json:"project_id"`
+		ClientEmail string `json:"client_email"`
+		PrivateKey  string `json:"private_key"`
+	}
+	if err := json.Unmarshal([]byte(credsJSON), &creds); err != nil {
+		log.Warn("urai kredensial FCM gagal, notifikasi push dinonaktifkan", "error", err)
+		return push.NewDisabled(log)
+	}
+
+	projectID := creds.ProjectID
+	if strings.TrimSpace(projectID) == "" {
+		projectID = cfg.FCMProjectID
+	}
+	clientEmail := creds.ClientEmail
+	if strings.TrimSpace(clientEmail) == "" {
+		clientEmail = cfg.FCMClientEmail
+	}
+
+	sender, err := push.New(push.Options{
+		ProjectID:     projectID,
+		ClientEmail:   clientEmail,
+		PrivateKeyPEM: creds.PrivateKey,
+	}, tokens, log)
+	if err != nil {
+		log.Warn("inisialisasi pengirim push FCM gagal, notifikasi push dinonaktifkan", "error", err)
+		return push.NewDisabled(log)
+	}
+	log.Info("notifikasi push FCM aktif", "project_id", projectID)
+	return sender
 }
 
 // bootstrapAdmin memastikan akun ADMIN pertama tersedia agar panel admin dapat

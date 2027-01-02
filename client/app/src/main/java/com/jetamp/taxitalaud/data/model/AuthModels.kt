@@ -73,6 +73,14 @@ data class RefreshBody(@SerialName("refresh_token") val refreshToken: String)
 @Serializable
 data class SwitchRoleBody(val role: String)
 
+// Body pendaftaran token perangkat FCM. Server menolak field tak dikenal,
+// sehingga body pendaftaran dan penghapusan dipisah sesuai kontrak masing-masing.
+@Serializable
+data class RegisterDeviceBody(val token: String, val platform: String = "android")
+
+@Serializable
+data class UnregisterDeviceBody(val token: String)
+
 @Serializable
 data class ApiError(
     val code: String = "",

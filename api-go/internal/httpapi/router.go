@@ -46,6 +46,7 @@ type Deps struct {
 	Payments      *payment.Service
 	POIs          domain.POIRepository
 	Announcements domain.AnnouncementRepository
+	Devices       domain.DeviceTokenRepository
 	Idempotency   domain.IdempotencyStore
 	RateLimiter   domain.RateLimiter
 	Verifier      middleware.TokenVerifier
@@ -127,6 +128,10 @@ func New(deps Deps) http.Handler {
 			r.Post("/auth/switch-role", s.switchRole)
 			r.Post("/auth/logout", s.logout)
 			r.Get("/announcements", s.listAnnouncements)
+
+			// Registrasi token perangkat FCM (semua peran) untuk notifikasi push.
+			r.Post("/devices", s.registerDevice)
+			r.Delete("/devices", s.unregisterDevice)
 
 			// Geocoding alamat (semua peran): pengguna memilih lokasi lewat
 			// alamat, bukan mengisi koordinat.

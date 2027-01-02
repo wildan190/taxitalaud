@@ -7,6 +7,7 @@ import com.jetamp.taxitalaud.data.remote.ApiClient
 import com.jetamp.taxitalaud.data.remote.TalaudApi
 import com.jetamp.taxitalaud.data.repo.TalaudRepository
 import com.jetamp.taxitalaud.platform.LocationProvider
+import com.jetamp.taxitalaud.push.DeviceRegistrar
 import com.jetamp.taxitalaud.realtime.RealtimeClient
 import kotlinx.serialization.json.Json
 
@@ -31,6 +32,9 @@ class AppContainer(context: Context) {
     val repository: TalaudRepository = TalaudRepository(api, json)
 
     val realtime: RealtimeClient = RealtimeClient(BuildConfig.API_BASE_URL, json)
+
+    // Pendaftaran token FCM perangkat ke backend (untuk notifikasi push).
+    val deviceRegistrar: DeviceRegistrar = DeviceRegistrar(repository, tokenStore)
 
     val location: LocationProvider = LocationProvider(context)
 }

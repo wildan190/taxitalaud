@@ -2,6 +2,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    // Plugin Google Services: memproses google-services.json (Firebase) saat build.
+    alias(libs.plugins.google.services)
 }
 
 // Kredensial keystore rilis dibaca dari variabel lingkungan (diisi GitHub
@@ -129,6 +131,9 @@ dependencies {
     implementation(libs.androidx.security.crypto)
     // Chrome Custom Tab untuk membuka halaman pembayaran Midtrans.
     implementation(libs.androidx.browser)
+    // Firebase Cloud Messaging (notifikasi push). Versi dikelola Firebase BoM.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

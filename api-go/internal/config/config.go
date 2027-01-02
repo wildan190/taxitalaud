@@ -76,6 +76,13 @@ type Config struct {
 	MidtransClientKey    string
 	MidtransIsProduction bool
 
+	// FCM (opsional). Kredensial service account Google untuk notifikasi push.
+	// Bila kosong, pengiriman push dinonaktifkan tanpa mengganggu API.
+	FCMProjectID             string
+	FCMClientEmail           string
+	FCMServerCredentialsJSON string
+	FCMServerCredentialsFile string
+
 	// Bootstrap akun ADMIN pertama (opsional). Bila diisi dan akun dengan email
 	// tersebut belum ada, server membuatnya otomatis saat startup. Berguna untuk
 	// deploy baru agar panel admin dapat langsung dipakai.
@@ -180,6 +187,14 @@ func Load() (*Config, error) {
 	cfg.MidtransServerKey = getString("MIDTRANS_SERVER_KEY", "")
 	cfg.MidtransClientKey = getString("MIDTRANS_CLIENT_KEY", "")
 	cfg.MidtransIsProduction = getBool("MIDTRANS_IS_PRODUCTION", false)
+
+	// FCM (opsional): kredensial service account Google untuk notifikasi push.
+	// Boleh diberikan sebagai JSON mentah (FCM_CREDENTIALS_JSON) atau sebagai
+	// path berkas (FCM_CREDENTIALS_FILE).
+	cfg.FCMProjectID = getString("FCM_PROJECT_ID", "")
+	cfg.FCMClientEmail = getString("FCM_CLIENT_EMAIL", "")
+	cfg.FCMServerCredentialsJSON = getString("FCM_CREDENTIALS_JSON", "")
+	cfg.FCMServerCredentialsFile = getString("FCM_CREDENTIALS_FILE", "")
 
 	cfg.AdminEmail = getString("ADMIN_EMAIL", "")
 	cfg.AdminPassword = getString("ADMIN_PASSWORD", "")

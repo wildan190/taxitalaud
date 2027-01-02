@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "913143241134",
+    "project_id": "taxitalaud",
+    "storage_bucket": "taxitalaud.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:913143241134:android:f4f8959d3d0cedd10a903f",
+        "android_client_info": {
+          "package_name": "com.jetamp.taxitalaud"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBeVc7e8S0iwL3615lhdqGJ2dJt1Pjpg_Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

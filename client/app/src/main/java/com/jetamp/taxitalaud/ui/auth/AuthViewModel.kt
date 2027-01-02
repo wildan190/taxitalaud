@@ -8,6 +8,7 @@ import com.jetamp.taxitalaud.data.model.AuthSession
 import com.jetamp.taxitalaud.data.model.RegisterDriverRequest
 import com.jetamp.taxitalaud.data.repo.TalaudRepository
 import com.jetamp.taxitalaud.di.AppGraph
+import com.jetamp.taxitalaud.push.DeviceRegistrar
 import com.jetamp.taxitalaud.realtime.RealtimeClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,7 @@ class AuthViewModel(
     private val repo: TalaudRepository = AppGraph.container.repository,
     private val store: TokenStore = AppGraph.container.tokenStore,
     private val realtime: RealtimeClient = AppGraph.container.realtime,
+    private val devices: DeviceRegistrar = AppGraph.container.deviceRegistrar,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AuthUiState())
@@ -126,6 +128,9 @@ class AuthViewModel(
             if (!refresh.isNullOrBlank()) {
                 runCatching { repo.logout(refresh) }
             }
+            // Hapus token push perangkat sebelum sesi dibersihkan agar backend
+            // berhenti mengirim notifikasi ke perangkat ini.
+            devices.unregister()
             realtime.close()
             store.clear()
             _state.update { AuthUiState() }
@@ -140,6 +145,8 @@ class AuthViewModel(
         val saved = session.toSession()
         store.save(saved)
         realtime.connect(saved.accessToken)
+        // Daftarkan token FCM perangkat untuk sesi akun ini (server upsert).
+        devices.register()
         _state.update { AuthUiState() }
     }
 

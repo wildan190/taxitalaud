@@ -25,6 +25,7 @@ import com.jetamp.taxitalaud.data.model.PoiPage
 import com.jetamp.taxitalaud.data.model.RatingBody
 import com.jetamp.taxitalaud.data.model.RatingResponse
 import com.jetamp.taxitalaud.data.model.RefreshBody
+import com.jetamp.taxitalaud.data.model.RegisterDeviceBody
 import com.jetamp.taxitalaud.data.model.RegisterDriverRequest
 import com.jetamp.taxitalaud.data.model.RegisterRequest
 import com.jetamp.taxitalaud.data.model.RouteResponse
@@ -32,6 +33,7 @@ import com.jetamp.taxitalaud.data.model.SwitchRoleBody
 import com.jetamp.taxitalaud.data.model.TripPage
 import com.jetamp.taxitalaud.data.model.TripResponse
 import com.jetamp.taxitalaud.data.model.TripStatusBody
+import com.jetamp.taxitalaud.data.model.UnregisterDeviceBody
 import com.jetamp.taxitalaud.data.remote.ApiException
 import com.jetamp.taxitalaud.data.remote.TalaudApi
 import com.jetamp.taxitalaud.data.remote.toApiException
@@ -86,6 +88,15 @@ class TalaudRepository(
     suspend fun logout(refreshToken: String) = call { api.logout(RefreshBody(refreshToken)) }
 
     suspend fun me(): MeResponse = call { api.me() }
+
+    // --- Perangkat (token FCM) ---
+    // Mendaftarkan token push perangkat agar backend mengirim notifikasi.
+    suspend fun registerDevice(token: String) =
+        call { api.registerDevice(RegisterDeviceBody(token.trim(), "android")) }
+
+    // Menghapus token push perangkat (saat logout/ganti akun).
+    suspend fun unregisterDevice(token: String) =
+        call { api.unregisterDevice(UnregisterDeviceBody(token.trim())) }
 
     // --- Wilayah & referensi ---
     suspend fun geofence(): Geofence = call { api.geofence() }

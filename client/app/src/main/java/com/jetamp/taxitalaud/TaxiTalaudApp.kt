@@ -3,6 +3,7 @@ package com.jetamp.taxitalaud
 import android.app.Application
 import com.jetamp.taxitalaud.di.AppContainer
 import com.jetamp.taxitalaud.di.AppGraph
+import com.jetamp.taxitalaud.push.Notifications
 
 // Titik masuk proses aplikasi. Merakit dependensi sekali untuk seluruh proses.
 class TaxiTalaudApp : Application() {
@@ -10,9 +11,16 @@ class TaxiTalaudApp : Application() {
         super.onCreate()
         val container = AppContainer(this)
         AppGraph.container = container
+        // Siapkan kanal notifikasi push sejak awal agar notifikasi FCM yang
+        // ditampilkan sistem (saat aplikasi di latar belakang) memakai kanal
+        // "trip_updates" milik aplikasi.
+        Notifications.ensureChannel(this)
         // Pulihkan koneksi realtime saat aplikasi dibuka dengan sesi tersimpan.
         // Tanpa ini, WebSocket hanya tersambung setelah login ulang sehingga
         // pembaruan trip tidak mengalir pada cold start.
         container.tokenStore.accessToken()?.let { container.realtime.connect(it) }
+        // Daftarkan ulang token push perangkat bila sesi tersimpan; berguna saat
+        // token berputar sementara aplikasi tidak berjalan.
+        container.deviceRegistrar.register()
     }
 }

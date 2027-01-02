@@ -33,3 +33,4 @@ coverage/
 test-results/
 playwright-report/
 *.log
+google-services-2.json
