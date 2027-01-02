@@ -11,7 +11,8 @@ import type {
   PaymentMethod,
   AnnouncementAudience,
   AnnouncementSeverity,
-  PoiCategory
+  PoiCategory,
+  DiscountType
 } from './enums'
 import type { Driver } from './driver'
 
@@ -184,6 +185,55 @@ export interface PoiPage {
 
 /** Parameter paginasi daftar POI admin. */
 export interface PoiFilters {
+  limit?: number
+  offset?: number
+}
+
+/** Voucher diskon yang dibuat admin dan dipakai penumpang. */
+export interface Voucher {
+  id: string
+  code: string
+  description: string
+  discount_type: DiscountType
+  discount_value: number
+  /** Batas potongan untuk diskon persen (0 = tanpa batas). */
+  max_discount: number
+  /** Tarif minimum agar voucher dapat dipakai (0 = tanpa syarat). */
+  min_fare: number
+  /** Kuota pemakaian (0 = tanpa batas). */
+  quota: number
+  used_count: number
+  starts_at?: string | null
+  ends_at?: string | null
+  active: boolean
+  created_at?: string
+  updated_at?: string
+}
+
+/** Payload pembuatan/perubahan voucher (tanpa `id`). */
+export interface VoucherInput {
+  code: string
+  description?: string
+  discount_type: DiscountType
+  discount_value: number
+  max_discount?: number
+  min_fare?: number
+  quota?: number
+  starts_at?: string | null
+  ends_at?: string | null
+  active?: boolean
+}
+
+/** Respons daftar voucher admin yang terpaginasi. */
+export interface VoucherPage {
+  items: Voucher[]
+  total: number
+  limit: number
+  offset: number
+}
+
+/** Parameter paginasi daftar voucher admin. */
+export interface VoucherFilters {
   limit?: number
   offset?: number
 }

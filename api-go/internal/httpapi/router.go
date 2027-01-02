@@ -46,6 +46,7 @@ type Deps struct {
 	Payments      *payment.Service
 	POIs          domain.POIRepository
 	Announcements domain.AnnouncementRepository
+	Vouchers      domain.VoucherRepository
 	Devices       domain.DeviceTokenRepository
 	Idempotency   domain.IdempotencyStore
 	RateLimiter   domain.RateLimiter
@@ -149,6 +150,7 @@ func New(deps Deps) http.Handler {
 			r.Group(func(r chi.Router) {
 				r.Use(middleware.RequireRole(domain.RolePassenger))
 				r.Post("/trips/estimate", s.estimateTrip)
+				r.Post("/trips/voucher/preview", s.previewVoucher)
 				r.Post("/trips", s.createTrip)
 				r.Get("/trips/history", s.tripHistory)
 				r.Post("/trips/{tripId}/rating", s.rateTrip)
@@ -192,6 +194,10 @@ func New(deps Deps) http.Handler {
 				r.Post("/admin/pois", s.adminCreatePOI)
 				r.Put("/admin/pois/{poiId}", s.adminUpdatePOI)
 				r.Delete("/admin/pois/{poiId}", s.adminDeletePOI)
+				r.Get("/admin/vouchers", s.adminVouchers)
+				r.Post("/admin/vouchers", s.adminCreateVoucher)
+				r.Put("/admin/vouchers/{voucherId}", s.adminUpdateVoucher)
+				r.Delete("/admin/vouchers/{voucherId}", s.adminDeleteVoucher)
 			})
 		})
 	})

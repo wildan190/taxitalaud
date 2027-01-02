@@ -146,6 +146,24 @@ type AnnouncementRepository interface {
 	SetActive(ctx context.Context, id string, active bool) error
 }
 
+// VoucherRepository adalah port penyimpanan voucher diskon.
+type VoucherRepository interface {
+	// List mengambil voucher dengan paginasi; mengembalikan baris halaman dan total.
+	List(ctx context.Context, limit, offset int) ([]Voucher, int, error)
+	// ByID mengambil voucher berdasarkan id.
+	ByID(ctx context.Context, id string) (*Voucher, error)
+	// ByCode mengambil voucher berdasarkan kode (tidak peka huruf besar/kecil).
+	ByCode(ctx context.Context, code string) (*Voucher, error)
+	// Create menyimpan voucher baru.
+	Create(ctx context.Context, v *Voucher) error
+	// Update mengubah voucher yang ada.
+	Update(ctx context.Context, v *Voucher) error
+	// Delete menghapus voucher. Gagal bila tidak ditemukan.
+	Delete(ctx context.Context, id string) error
+	// IncrementUsed menambah penghitung pemakaian voucher.
+	IncrementUsed(ctx context.Context, id string) error
+}
+
 // AuditRepository adalah port catatan audit.
 type AuditRepository interface {
 	Add(ctx context.Context, entry *AuditEntry) error

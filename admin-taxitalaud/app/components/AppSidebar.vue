@@ -19,6 +19,7 @@ const items = [
   { label: 'Pembayaran', icon: 'i-lucide-wallet', to: '/payment' },
   { label: 'Geofence', icon: 'i-lucide-map', to: '/geofence' },
   { label: 'POI', icon: 'i-lucide-map-pin', to: '/poi' },
+  { label: 'Voucher', icon: 'i-lucide-ticket', to: '/vouchers' },
   { label: 'Pengumuman', icon: 'i-lucide-megaphone', to: '/announcements' },
   { label: 'Audit', icon: 'i-lucide-scroll-text', to: '/audit' },
   { label: 'Pengaturan', icon: 'i-lucide-settings', to: '/settings' }

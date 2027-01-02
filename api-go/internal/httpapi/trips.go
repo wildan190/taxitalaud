@@ -50,6 +50,7 @@ type createTripBody struct {
 	DropoffAddress string          `json:"dropoff_address"`
 	VehicleType    string          `json:"vehicle_type"`
 	PaymentMethod  string          `json:"payment_method"`
+	VoucherCode    string          `json:"voucher_code"`
 }
 
 // createTrip membuat pesanan perjalanan baru lalu menawarkannya ke driver.
@@ -81,12 +82,40 @@ func (s *server) createTrip(w http.ResponseWriter, r *http.Request) {
 		DropoffAddress: body.DropoffAddress,
 		VehicleType:    vehicle,
 		PaymentMethod:  paymentMethod,
+		VoucherCode:    body.VoucherCode,
 	})
 	if err != nil {
 		httpx.Error(w, r, err)
 		return
 	}
 	httpx.JSON(w, r, http.StatusCreated, tripResponse{Trip: toTripDTO(trip), OfferedDrivers: offered})
+}
+
+type voucherPreviewBody struct {
+	Code    string `json:"code"`
+	FareIDR int64  `json:"fare_idr"`
+}
+
+// previewVoucher memeriksa kode voucher untuk sebuah tarif tanpa membuat pesanan.
+func (s *server) previewVoucher(w http.ResponseWriter, r *http.Request) {
+	var body voucherPreviewBody
+	if err := httpx.Decode(r, &body); err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	preview, err := s.deps.Trips.PreviewVoucher(r.Context(), body.Code, body.FareIDR)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	httpx.JSON(w, r, http.StatusOK, voucherPreviewDTO{
+		Code:          preview.Code,
+		Description:   preview.Description,
+		DiscountType:  preview.DiscountType,
+		DiscountValue: preview.DiscountValue,
+		DiscountIDR:   preview.DiscountIDR,
+		TotalIDR:      preview.TotalIDR,
+	})
 }
 
 // tripHistory mengembalikan riwayat perjalanan pemanggil.

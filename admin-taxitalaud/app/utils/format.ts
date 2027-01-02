@@ -5,11 +5,13 @@
 import type {
   AnnouncementAudience,
   AnnouncementSeverity,
+  DiscountType,
   DriverStatus,
   PaymentMethod,
   PoiCategory,
   TripStatus,
-  VehicleType
+  VehicleType,
+  Voucher
 } from '../types/api'
 
 /** Zona waktu Kabupaten Kepulauan Talaud (WITA, UTC+8). */
@@ -269,4 +271,34 @@ export function poiCategoryColor(category?: PoiCategory | string | null): 'neutr
     default:
       return 'neutral'
   }
+}
+
+/** Label Bahasa Indonesia untuk jenis diskon voucher. */
+export function discountTypeLabel(type?: DiscountType | string | null): string {
+  switch (type) {
+    case 'PERCENT':
+      return 'Persen'
+    case 'AMOUNT':
+      return 'Nominal'
+    default:
+      return '-'
+  }
+}
+
+/** Warna badge Nuxt UI untuk jenis diskon voucher. */
+export function discountTypeColor(type?: DiscountType | string | null): 'neutral' | 'info' | 'warning' | 'success' | 'error' {
+  switch (type) {
+    case 'PERCENT':
+      return 'info'
+    case 'AMOUNT':
+      return 'success'
+    default:
+      return 'neutral'
+  }
+}
+
+/** Ringkasan nilai potongan voucher, mis. "20%" atau "Rp 15.000". */
+export function voucherValueLabel(voucher: Pick<Voucher, 'discount_type' | 'discount_value'>): string {
+  if (voucher.discount_type === 'PERCENT') return `${voucher.discount_value}%`
+  return formatRupiah(voucher.discount_value)
 }

@@ -38,6 +38,8 @@ type CreateInput struct {
 	DropoffAddress string
 	VehicleType    domain.VehicleType
 	PaymentMethod  domain.PaymentMethod
+	// VoucherCode opsional: kode voucher diskon yang dipakai penumpang.
+	VoucherCode string
 }
 
 // EstimateResult adalah hasil estimasi tarif.
@@ -51,6 +53,16 @@ type EstimateResult struct {
 	Geometry []domain.GeoPoint
 }
 
+// VoucherPreview adalah hasil pemeriksaan kode voucher sebelum memesan.
+type VoucherPreview struct {
+	Code          string              `json:"code"`
+	Description   string              `json:"description"`
+	DiscountType  domain.DiscountType `json:"discount_type"`
+	DiscountValue int64               `json:"discount_value"`
+	DiscountIDR   int64               `json:"discount_idr"`
+	TotalIDR      int64               `json:"total_idr"`
+}
+
 // Service mengatur alur perjalanan penumpang dan driver.
 type Service struct {
 	trips    domain.TripRepository
@@ -58,6 +70,7 @@ type Service struct {
 	payments domain.PaymentSettingsRepository
 	users    domain.UserRepository
 	drivers  domain.DriverRepository
+	vouchers domain.VoucherRepository
 	geofence *geofence.Service
 	dispatch *dispatch.Service
 	pub      domain.EventPublisher
@@ -73,6 +86,7 @@ func New(
 	payments domain.PaymentSettingsRepository,
 	users domain.UserRepository,
 	drivers domain.DriverRepository,
+	vouchers domain.VoucherRepository,
 	geo *geofence.Service,
 	dispatcher *dispatch.Service,
 	pub domain.EventPublisher,
@@ -90,6 +104,6 @@ func New(
 	}
 	return &Service{
 		trips: trips, pricing: pricing, payments: payments, users: users, drivers: drivers,
-		geofence: geo, dispatch: dispatcher, pub: pub, clock: clock, opts: opts, router: opts.Router,
+		vouchers: vouchers, geofence: geo, dispatch: dispatcher, pub: pub, clock: clock, opts: opts, router: opts.Router,
 	}
 }

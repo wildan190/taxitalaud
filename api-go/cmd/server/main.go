@@ -92,6 +92,7 @@ func run() error {
 	poiRepo := postgres.NewPOIRepository(db)
 	otpRepo := postgres.NewOTPRepository(db)
 	announcementRepo := postgres.NewAnnouncementRepository(db)
+	voucherRepo := postgres.NewVoucherRepository(db)
 	auditRepo := postgres.NewAuditRepository(db)
 	idempotencyStore := postgres.NewIdempotencyStore(db)
 	deviceTokens := postgres.NewDeviceTokenStore(db)
@@ -153,7 +154,7 @@ func run() error {
 		router = routing.NewOSRM(cfg.OSRMBaseURL, log)
 	}
 
-	tripsService := trips.New(tripRepo, pricingRepo, paymentRepo, users, driverRepo, geofenceService, dispatchService, publisher, clock, trips.Options{
+	tripsService := trips.New(tripRepo, pricingRepo, paymentRepo, users, driverRepo, voucherRepo, geofenceService, dispatchService, publisher, clock, trips.Options{
 		RoadFactor:      cfg.RoadFactor,
 		AverageSpeedKMH: cfg.AverageSpeedKMH,
 		Router:          router,
@@ -163,7 +164,7 @@ func run() error {
 		HeartbeatTTL: cfg.DriverHeartbeatTTL,
 	})
 
-	adminService := admin.New(users, driverRepo, tripRepo, pricingRepo, paymentRepo, geofenceService, announcementRepo, poiRepo, auditRepo, geoIndex, publisher, clock, log, admin.Options{
+	adminService := admin.New(users, driverRepo, tripRepo, pricingRepo, paymentRepo, geofenceService, announcementRepo, poiRepo, voucherRepo, auditRepo, geoIndex, publisher, clock, log, admin.Options{
 		BcryptCost: cfg.BcryptCost,
 	})
 
@@ -193,6 +194,7 @@ func run() error {
 		Payments:      paymentService,
 		POIs:          poiRepo,
 		Announcements: announcementRepo,
+		Vouchers:      voucherRepo,
 		Devices:       deviceTokens,
 		Idempotency:   idempotencyStore,
 		RateLimiter:   rateLimiter,

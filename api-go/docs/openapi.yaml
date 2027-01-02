@@ -371,6 +371,29 @@ paths:
         '422':
           $ref: '#/components/responses/OutsideGeofence'
 
+  /api/v1/trips/voucher/preview:
+    post:
+      tags: [Trips]
+      summary: Memeriksa kode voucher terhadap sebuah tarif
+      description: |
+        Menghitung besar potongan dan total setelah potongan tanpa membuat
+        pesanan. Dipakai penumpang untuk melihat potongan sebelum memesan.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoucherPreviewRequest'
+      responses:
+        '200':
+          description: Potongan voucher
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoucherPreviewResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
   /api/v1/trips:
     post:
       tags: [Trips]
@@ -1183,6 +1206,89 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/admin/vouchers:
+    get:
+      tags: [Admin]
+      summary: Daftar voucher terpaginasi (termasuk nonaktif)
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 200 }
+        - name: offset
+          in: query
+          schema: { type: integer, default: 0 }
+      responses:
+        '200':
+          description: Daftar voucher
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Voucher' }
+                  total: { type: integer }
+                  limit: { type: integer }
+                  offset: { type: integer }
+    post:
+      tags: [Admin]
+      summary: Membuat voucher baru (hanya admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoucherInput'
+      responses:
+        '201':
+          description: Voucher dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Voucher'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          description: Kode voucher sudah dipakai
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/v1/admin/vouchers/{voucherId}:
+    put:
+      tags: [Admin]
+      summary: Mengubah voucher
+      parameters:
+        - $ref: '#/components/parameters/VoucherId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoucherInput'
+      responses:
+        '200':
+          description: Voucher diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Voucher'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Admin]
+      summary: Menghapus voucher
+      parameters:
+        - $ref: '#/components/parameters/VoucherId'
+      responses:
+        '204':
+          description: Voucher dihapus
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/ws:
     get:
       tags: [Realtime]
@@ -1223,6 +1329,12 @@ components:
       in: path
       required: true
       description: ID POI (UUID)
+      schema: { type: string, format: uuid }
+    VoucherId:
+      name: voucherId
+      in: path
+      required: true
+      description: ID voucher (UUID)
       schema: { type: string, format: uuid }
     IdempotencyKey:
       name: Idempotency-Key
@@ -1518,6 +1630,63 @@ components:
         lat: { type: number, example: 4.0068 }
         lng: { type: number, example: 126.6729 }
 
+    DiscountType:
+      type: string
+      description: |
+        `PERCENT` memotong tarif sebesar persen (dibatasi `max_discount`),
+        `AMOUNT` memotong tarif sebesar nominal rupiah tetap.
+      enum: [PERCENT, AMOUNT]
+
+    Voucher:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, example: HEMAT20 }
+        description: { type: string }
+        discount_type: { $ref: '#/components/schemas/DiscountType' }
+        discount_value: { type: integer, format: int64, example: 20 }
+        max_discount: { type: integer, format: int64, description: 'Batas potongan untuk diskon persen (0 = tanpa batas).' }
+        min_fare: { type: integer, format: int64, description: 'Tarif minimum agar voucher dapat dipakai (0 = tanpa syarat).' }
+        quota: { type: integer, description: 'Kuota pemakaian (0 = tanpa batas).' }
+        used_count: { type: integer }
+        starts_at: { type: string, format: date-time, nullable: true }
+        ends_at: { type: string, format: date-time, nullable: true }
+        active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    VoucherInput:
+      type: object
+      required: [code, discount_type, discount_value]
+      properties:
+        code: { type: string, minLength: 3, example: HEMAT20 }
+        description: { type: string }
+        discount_type: { $ref: '#/components/schemas/DiscountType' }
+        discount_value: { type: integer, format: int64, minimum: 1, example: 20 }
+        max_discount: { type: integer, format: int64, minimum: 0, default: 0 }
+        min_fare: { type: integer, format: int64, minimum: 0, default: 0 }
+        quota: { type: integer, minimum: 0, default: 0 }
+        starts_at: { type: string, format: date-time, nullable: true }
+        ends_at: { type: string, format: date-time, nullable: true }
+        active: { type: boolean, default: true }
+
+    VoucherPreviewRequest:
+      type: object
+      required: [code, fare_idr]
+      properties:
+        code: { type: string, example: HEMAT20 }
+        fare_idr: { type: integer, format: int64, example: 45000 }
+
+    VoucherPreviewResponse:
+      type: object
+      properties:
+        code: { type: string }
+        description: { type: string }
+        discount_type: { $ref: '#/components/schemas/DiscountType' }
+        discount_value: { type: integer, format: int64 }
+        discount_idr: { type: integer, format: int64 }
+        total_idr: { type: integer, format: int64, description: Tarif setelah potongan. }
+
     Announcement:
       type: object
       properties:
@@ -1601,6 +1770,9 @@ components:
           allOf:
             - $ref: '#/components/schemas/PaymentMethod'
           description: Bila dikosongkan, sistem memakai metode aktif pertama yang tersedia.
+        voucher_code:
+          type: string
+          description: Kode voucher diskon opsional. Kosong = tanpa potongan.
 
     Trip:
       type: object
@@ -1625,6 +1797,8 @@ components:
         distance_km: { type: number }
         duration_min: { type: number }
         fare_idr: { type: integer, format: int64 }
+        voucher_code: { type: string, description: Kode voucher yang dipakai (kosong bila tanpa voucher). }
+        discount_idr: { type: integer, format: int64, description: Besar potongan voucher dalam rupiah. }
         quote: { $ref: '#/components/schemas/Quote' }
         payment_method:
           allOf:

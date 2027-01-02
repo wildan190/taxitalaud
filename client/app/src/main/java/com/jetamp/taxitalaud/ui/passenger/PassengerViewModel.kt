@@ -182,12 +182,59 @@ class PassengerViewModel(
     }
 
     fun setVehicleType(type: String) {
-        uiState.update { it.copy(vehicleType = type, estimate = null, route = emptyList()) }
+        uiState.update {
+            it.copy(vehicleType = type, estimate = null, route = emptyList(), voucherPreview = null)
+        }
     }
 
     // Menetapkan metode pembayaran pilihan penumpang.
     fun setPaymentMethod(method: String) {
         uiState.update { it.copy(paymentMethod = method) }
+    }
+
+    // Menyimpan kode voucher yang diketik penumpang. Pemeriksaan sebelumnya
+    // dibatalkan karena kodenya sudah berubah.
+    fun setVoucherCode(code: String) {
+        uiState.update { it.copy(voucherCode = code, voucherPreview = null) }
+    }
+
+    // Memeriksa kode voucher terhadap tarif estimasi saat ini lalu menyimpan
+    // potongannya. Voucher dipakai saat memesan bila pemeriksaan berhasil.
+    fun applyVoucher() {
+        val current = uiState.value
+        val code = current.voucherCode.trim()
+        val fare = current.estimate?.quote?.total ?: 0L
+        if (code.isBlank()) {
+            uiState.update { it.copy(error = "Masukkan kode voucher terlebih dahulu.") }
+            return
+        }
+        if (fare <= 0) {
+            uiState.update { it.copy(error = "Hitung estimasi tarif sebelum memakai voucher.") }
+            return
+        }
+        viewModelScope.launch {
+            uiState.update { it.copy(voucherChecking = true, error = null) }
+            runCatching { repo.previewVoucher(code, fare) }
+                .onSuccess { preview ->
+                    uiState.update {
+                        it.copy(
+                            voucherChecking = false,
+                            voucherCode = preview.code,
+                            voucherPreview = preview,
+                            info = "Voucher ${preview.code} diterapkan.",
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    uiState.update { it.copy(voucherChecking = false, voucherPreview = null) }
+                    fail(error)
+                }
+        }
+    }
+
+    // Menghapus voucher yang sedang diterapkan.
+    fun clearVoucher() {
+        uiState.update { it.copy(voucherCode = "", voucherPreview = null, error = null) }
     }
 
     fun estimate() {
@@ -208,6 +255,8 @@ class PassengerViewModel(
                             estimate = resp,
                             // Pratinjau rute di peta sebelum memesan.
                             route = resp.routeGeometry.toGeoPoints(),
+                            // Tarif berubah: potongan voucher lama tidak lagi sahih.
+                            voucherPreview = null,
                             // Pilih metode aktif pertama bila penumpang belum menentukan.
                             paymentMethod = it.paymentMethod.ifBlank { resp.paymentMethods.firstOrNull() ?: "" },
                         )
@@ -241,6 +290,8 @@ class PassengerViewModel(
                     vehicleType = current.vehicleType,
                     // Pakai pilihan penumpang; bila kosong ikuti metode aktif pertama.
                     paymentMethod = current.paymentMethod.ifBlank { estimate.paymentMethods.firstOrNull() ?: "" },
+                    // Voucher dipakai hanya bila sudah diperiksa berhasil (potongannya sahih).
+                    voucherCode = current.voucherPreview?.code ?: "",
                 )
                 repo.createTrip(request, UUID.randomUUID().toString()) to estimate
             }.onSuccess { (response, estimate) ->
@@ -254,6 +305,9 @@ class PassengerViewModel(
                         // Mulai trip baru: kosongkan posisi & rute penjemputan lama.
                         driverPoint = null,
                         pickupRoute = emptyList(),
+                        // Voucher sudah terpakai pada pesanan ini.
+                        voucherCode = "",
+                        voucherPreview = null,
                         // Pratinjau rute dari estimasi; geometri trip dimuat menyusul.
                         route = estimate.routeGeometry.toGeoPoints(),
                         info = "Pesanan dibuat. Mencari driver terdekat…",

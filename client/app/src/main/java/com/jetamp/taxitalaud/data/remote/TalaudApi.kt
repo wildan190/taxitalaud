@@ -33,6 +33,8 @@ import com.jetamp.taxitalaud.data.model.TripPage
 import com.jetamp.taxitalaud.data.model.TripResponse
 import com.jetamp.taxitalaud.data.model.TripStatusBody
 import com.jetamp.taxitalaud.data.model.UnregisterDeviceBody
+import com.jetamp.taxitalaud.data.model.VoucherPreviewRequest
+import com.jetamp.taxitalaud.data.model.VoucherPreviewResponse
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.HTTP
@@ -122,6 +124,10 @@ interface TalaudApi {
     // --- Trips (penumpang) ---
     @POST("api/v1/trips/estimate")
     suspend fun estimate(@Body body: EstimateRequest): EstimateResponse
+
+    // Memeriksa kode voucher untuk sebuah tarif (menghitung potongan & total).
+    @POST("api/v1/trips/voucher/preview")
+    suspend fun previewVoucher(@Body body: VoucherPreviewRequest): VoucherPreviewResponse
 
     @POST("api/v1/trips")
     suspend fun createTrip(

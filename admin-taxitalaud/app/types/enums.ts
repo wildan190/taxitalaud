@@ -56,3 +56,6 @@ export type PoiCategory
     | 'HOTEL'
     | 'TOURISM'
     | 'TERMINAL'
+
+/** Jenis potongan voucher. `PERCENT` memotong persen, `AMOUNT` nominal rupiah. */
+export type DiscountType = 'PERCENT' | 'AMOUNT'

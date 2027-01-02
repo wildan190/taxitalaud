@@ -94,6 +94,10 @@ type Trip struct {
 	DistanceKM     float64       `json:"distance_km"`
 	DurationMin    float64       `json:"duration_min"`
 	FareIDR        int64         `json:"fare_idr"`
+	// VoucherCode dan DiscountIDR mencatat potongan voucher yang dipakai pada
+	// perjalanan ini. Kosong/0 berarti tanpa voucher.
+	VoucherCode    string        `json:"voucher_code,omitempty"`
+	DiscountIDR    int64         `json:"discount_idr"`
 	Quote          Quote         `json:"quote"`
 	PaymentMethod  PaymentMethod `json:"payment_method"`
 	// PaymentOrderID dan PaymentToken adalah jejak transaksi Midtrans Snap

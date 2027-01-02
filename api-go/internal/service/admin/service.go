@@ -5,6 +5,7 @@ package admin
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/jetamp/taxi-talaud/api-go/internal/domain"
 	"github.com/jetamp/taxi-talaud/api-go/internal/service/geofence"
@@ -61,6 +62,20 @@ type POIInput struct {
 	Lng      float64
 }
 
+// VoucherInput adalah payload pembuatan/penyuntingan voucher oleh admin.
+type VoucherInput struct {
+	Code          string
+	Description   string
+	DiscountType  string
+	DiscountValue int64
+	MaxDiscount   int64
+	MinFare       int64
+	Quota         int
+	StartsAt      *time.Time
+	EndsAt        *time.Time
+	Active        *bool
+}
+
 // Service mengatur seluruh operasi panel admin.
 type Service struct {
 	users         domain.UserRepository
@@ -71,6 +86,7 @@ type Service struct {
 	geofence      *geofence.Service
 	announcements domain.AnnouncementRepository
 	pois          domain.POIRepository
+	vouchers      domain.VoucherRepository
 	audit         domain.AuditRepository
 	geo           domain.DriverGeoIndex
 	pub           domain.EventPublisher
@@ -89,6 +105,7 @@ func New(
 	geofenceSvc *geofence.Service,
 	announcements domain.AnnouncementRepository,
 	pois domain.POIRepository,
+	vouchers domain.VoucherRepository,
 	audit domain.AuditRepository,
 	geo domain.DriverGeoIndex,
 	pub domain.EventPublisher,
@@ -107,8 +124,8 @@ func New(
 	}
 	return &Service{
 		users: users, drivers: drivers, trips: trips, pricing: pricing, payments: payments,
-		geofence: geofenceSvc, announcements: announcements, pois: pois, audit: audit,
-		geo: geo, pub: pub, clock: clock, log: log, opts: opts,
+		geofence: geofenceSvc, announcements: announcements, pois: pois, vouchers: vouchers,
+		audit: audit, geo: geo, pub: pub, clock: clock, log: log, opts: opts,
 	}
 }
 

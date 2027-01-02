@@ -6,6 +6,7 @@ import com.jetamp.taxitalaud.data.model.GeoPoint
 import com.jetamp.taxitalaud.data.model.Geofence
 import com.jetamp.taxitalaud.data.model.Poi
 import com.jetamp.taxitalaud.data.model.Trip
+import com.jetamp.taxitalaud.data.model.VoucherPreviewResponse
 
 // Status layar penumpang: data wilayah, pilihan titik, estimasi, dan trip aktif.
 data class PassengerUiState(
@@ -32,6 +33,10 @@ data class PassengerUiState(
     // Metode pembayaran pilihan penumpang (CASH/MIDTRANS). Kosong = ikuti server.
     val paymentMethod: String = "",
     val estimate: EstimateResponse? = null,
+    // Kode voucher yang diketik penumpang dan hasil pemeriksaannya (potongan).
+    val voucherCode: String = "",
+    val voucherPreview: VoucherPreviewResponse? = null,
+    val voucherChecking: Boolean = false,
     val activeTrip: Trip? = null,
     // Menandai intent pembayaran Midtrans sedang diminta dari server.
     val paymentInProgress: Boolean = false,

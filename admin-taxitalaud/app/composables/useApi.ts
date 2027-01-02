@@ -32,7 +32,11 @@ import type {
   TripPage,
   TripRoute,
   TripStats,
-  VerifyDriverInput
+  VerifyDriverInput,
+  Voucher,
+  VoucherFilters,
+  VoucherInput,
+  VoucherPage
 } from '~/types/api'
 
 /** Opsi permintaan internal. */
@@ -183,6 +187,20 @@ export function useApi() {
     /** `DELETE /api/v1/admin/pois/{poiId}` */
     deletePoi: (poiId: string) =>
       request<undefined>(`/api/v1/admin/pois/${poiId}`, { method: 'DELETE' }),
+
+    // --- Voucher ------------------------------------------------------------
+    /** `GET /api/v1/admin/vouchers` */
+    listVouchers: (filters: VoucherFilters = {}) =>
+      request<VoucherPage>('/api/v1/admin/vouchers', { query: { ...filters } }),
+    /** `POST /api/v1/admin/vouchers` */
+    createVoucher: (input: VoucherInput) =>
+      request<Voucher>('/api/v1/admin/vouchers', { method: 'POST', body: input }),
+    /** `PUT /api/v1/admin/vouchers/{voucherId}` */
+    updateVoucher: (voucherId: string, input: VoucherInput) =>
+      request<Voucher>(`/api/v1/admin/vouchers/${voucherId}`, { method: 'PUT', body: input }),
+    /** `DELETE /api/v1/admin/vouchers/{voucherId}` */
+    deleteVoucher: (voucherId: string) =>
+      request<undefined>(`/api/v1/admin/vouchers/${voucherId}`, { method: 'DELETE' }),
 
     // --- Audit -------------------------------------------------------------
     /** `GET /api/v1/admin/audit` */

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   audienceLabel,
+  discountTypeColor,
+  discountTypeLabel,
   driverStatusColor,
   driverStatusLabel,
   formatCoordinate,
@@ -13,7 +15,8 @@ import {
   severityLabel,
   tripStatusColor,
   tripStatusLabel,
-  vehicleTypeLabel
+  vehicleTypeLabel,
+  voucherValueLabel
 } from '~/utils/format'
 
 describe('formatRupiah', () => {
@@ -125,5 +128,24 @@ describe('label & warna kategori POI', () => {
     expect(poiCategoryColor('HOSPITAL')).toBe('error')
     expect(poiCategoryColor('TOURISM')).toBe('success')
     expect(poiCategoryColor('PORT')).toBe('info')
+  })
+})
+
+describe('label & warna voucher', () => {
+  it('menerjemahkan jenis diskon ke Bahasa Indonesia', () => {
+    expect(discountTypeLabel('PERCENT')).toBe('Persen')
+    expect(discountTypeLabel('AMOUNT')).toBe('Nominal')
+    expect(discountTypeLabel('TIDAK_DIKENAL')).toBe('-')
+  })
+
+  it('memetakan jenis diskon ke warna badge', () => {
+    expect(discountTypeColor('PERCENT')).toBe('info')
+    expect(discountTypeColor('AMOUNT')).toBe('success')
+    expect(discountTypeColor('TIDAK_DIKENAL')).toBe('neutral')
+  })
+
+  it('meringkas nilai potongan voucher', () => {
+    expect(voucherValueLabel({ discount_type: 'PERCENT', discount_value: 20 })).toBe('20%')
+    expect(voucherValueLabel({ discount_type: 'AMOUNT', discount_value: 15000 })).toBe('Rp 15.000')
   })
 })

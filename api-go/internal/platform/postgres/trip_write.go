@@ -31,14 +31,15 @@ func (r *TripRepository) Create(ctx context.Context, t *domain.Trip) error {
 			dropoff_lat, dropoff_lng, dropoff_address, dropoff_geog,
 			distance_km, duration_min, fare_idr, pricing_snapshot, payment_method,
 			cancel_reason, cancelled_by,
-			requested_at, assigned_at, arriving_at, started_at, completed_at, cancelled_at
+			requested_at, assigned_at, arriving_at, started_at, completed_at, cancelled_at,
+			voucher_code, discount_idr
 		) VALUES (
 			$1::uuid, $2::uuid, NULLIF($3, '')::uuid, $4, $5,
 			$6, $7, $8, ST_SetSRID(ST_MakePoint($7, $6), 4326)::geography,
 			$9, $10, $11, ST_SetSRID(ST_MakePoint($10, $9), 4326)::geography,
 			$12, $13, $14, $15::jsonb, $16,
 			$17, NULLIF($18, '')::uuid,
-			$19, $20, $21, $22, $23, $24
+			$19, $20, $21, $22, $23, $24, $25, $26
 		)
 		RETURNING created_at, updated_at`
 
@@ -49,6 +50,7 @@ func (r *TripRepository) Create(ctx context.Context, t *domain.Trip) error {
 		t.DistanceKM, t.DurationMin, t.FareIDR, string(snapshot), string(t.PaymentMethod),
 		t.CancelReason, t.CancelledBy,
 		requestedAt, t.AssignedAt, t.ArrivingAt, t.StartedAt, t.CompletedAt, t.CancelledAt,
+		t.VoucherCode, t.DiscountIDR,
 	).Scan(&t.CreatedAt, &t.UpdatedAt); err != nil {
 		// Dua request pemesanan paralel dari penumpang yang sama tiba di sini
 		// bersamaan; index unik parsial menolak yang kedua agar hanya ada satu

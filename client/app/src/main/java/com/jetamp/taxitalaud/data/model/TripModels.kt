@@ -62,6 +62,26 @@ data class CreateTripRequest(
     @SerialName("vehicle_type") val vehicleType: String,
     // Metode pembayaran pilihan penumpang (CASH/MIDTRANS). Kosong = ikuti server.
     @SerialName("payment_method") val paymentMethod: String = "",
+    // Kode voucher diskon opsional. Kosong = tanpa potongan.
+    @SerialName("voucher_code") val voucherCode: String = "",
+)
+
+// Permintaan pemeriksaan kode voucher untuk sebuah tarif sebelum memesan.
+@Serializable
+data class VoucherPreviewRequest(
+    val code: String,
+    @SerialName("fare_idr") val fareIdr: Long,
+)
+
+// Hasil pemeriksaan kode voucher: besar potongan dan total setelah potongan.
+@Serializable
+data class VoucherPreviewResponse(
+    val code: String = "",
+    val description: String = "",
+    @SerialName("discount_type") val discountType: String = "PERCENT",
+    @SerialName("discount_value") val discountValue: Long = 0,
+    @SerialName("discount_idr") val discountIdr: Long = 0,
+    @SerialName("total_idr") val totalIdr: Long = 0,
 )
 
 @Serializable
@@ -83,6 +103,9 @@ data class Trip(
     @SerialName("distance_km") val distanceKm: Double = 0.0,
     @SerialName("duration_min") val durationMin: Double = 0.0,
     @SerialName("fare_idr") val fareIdr: Long = 0,
+    // Kode voucher yang dipakai (kosong bila tanpa voucher) dan besar potongannya.
+    @SerialName("voucher_code") val voucherCode: String = "",
+    @SerialName("discount_idr") val discountIdr: Long = 0,
     val quote: Quote? = null,
     // Metode pembayaran yang dipakai pada perjalanan ini (CASH/MIDTRANS).
     @SerialName("payment_method") val paymentMethod: String = "CASH",

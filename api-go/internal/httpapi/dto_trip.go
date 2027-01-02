@@ -28,6 +28,8 @@ type tripDTO struct {
 	DistanceKM     float64              `json:"distance_km"`
 	DurationMin    float64              `json:"duration_min"`
 	FareIDR        int64                `json:"fare_idr"`
+	VoucherCode    string               `json:"voucher_code,omitempty"`
+	DiscountIDR    int64                `json:"discount_idr"`
 	Quote          domain.Quote         `json:"quote"`
 	PaymentMethod  domain.PaymentMethod `json:"payment_method"`
 	PaymentStatus  domain.PaymentStatus `json:"payment_status"`
@@ -88,6 +90,8 @@ func toTripDTO(trip *domain.Trip) tripDTO {
 		DistanceKM:     trip.DistanceKM,
 		DurationMin:    trip.DurationMin,
 		FareIDR:        trip.FareIDR,
+		VoucherCode:    trip.VoucherCode,
+		DiscountIDR:    trip.DiscountIDR,
 		Quote:          trip.Quote,
 		PaymentMethod:  trip.PaymentMethod,
 		PaymentStatus:  trip.PaymentStatus,

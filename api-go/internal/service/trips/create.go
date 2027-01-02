@@ -42,6 +42,12 @@ func (s *Service) Create(ctx context.Context, passengerID string, in CreateInput
 	quote := pricing.QuoteFromDistance(distance, duration)
 	now := s.clock.Now()
 
+	// Voucher opsional: bila kode diisi, validasi dan potong tarif.
+	voucher, discount, err := s.resolveVoucher(ctx, in.VoucherCode, quote.Total)
+	if err != nil {
+		return nil, 0, err
+	}
+
 	trip := &domain.Trip{
 		ID:             uuid.NewString(),
 		PassengerID:    passengerID,
@@ -54,14 +60,22 @@ func (s *Service) Create(ctx context.Context, passengerID string, in CreateInput
 		DropoffAddress: in.DropoffAddress,
 		DistanceKM:     distance,
 		DurationMin:    duration,
-		FareIDR:        quote.Total,
+		FareIDR:        quote.Total - discount,
+		DiscountIDR:    discount,
 		Quote:          quote,
 		PaymentMethod:  paymentMethod,
 		PaymentStatus:  domain.PaymentStatusNone,
 		RequestedAt:    now,
 	}
+	if voucher != nil {
+		trip.VoucherCode = voucher.Code
+	}
 	if err := s.trips.Create(ctx, trip); err != nil {
 		return nil, 0, err
+	}
+	// Tandai voucher terpakai hanya setelah pesanan berhasil tersimpan.
+	if voucher != nil {
+		_ = s.vouchers.IncrementUsed(ctx, voucher.ID)
 	}
 	_ = s.trips.AddEvent(ctx, &domain.TripEvent{
 		TripID:     trip.ID,

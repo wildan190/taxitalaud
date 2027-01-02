@@ -18,7 +18,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.LocalTaxi
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
@@ -65,6 +67,9 @@ internal fun PassengerBookingCard(
     onUseMyLocation: () -> Unit,
     onVehicleType: (String) -> Unit,
     onPaymentMethod: (String) -> Unit,
+    onVoucherCode: (String) -> Unit,
+    onApplyVoucher: () -> Unit,
+    onClearVoucher: () -> Unit,
     onEstimate: () -> Unit,
     onBook: () -> Unit,
     onRefresh: () -> Unit,
@@ -186,6 +191,48 @@ internal fun PassengerBookingCard(
                 vehicleLabel = Format.vehicleType(estimate.quote.vehicleType),
                 fare = Format.rupiah(estimate.quote.total),
             )
+
+            Spacer(Modifier.height(18.dp))
+            SectionLabel("Kode voucher")
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = state.voucherCode,
+                    onValueChange = onVoucherCode,
+                    label = { Text("Kode voucher (opsional)") },
+                    placeholder = { Text("mis. HEMAT20") },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Filled.LocalOffer,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("field_voucher"),
+                )
+                Spacer(Modifier.width(8.dp))
+                SecondaryButton(
+                    text = "Terapkan",
+                    onClick = onApplyVoucher,
+                    enabled = !state.voucherChecking && !state.loading,
+                    modifier = Modifier.testTag("btn_apply_voucher"),
+                )
+            }
+
+            state.voucherPreview?.let { voucher ->
+                Spacer(Modifier.height(10.dp))
+                VoucherAppliedPanel(
+                    code = voucher.code,
+                    description = voucher.description,
+                    discount = Format.rupiah(voucher.discountIdr),
+                    total = Format.rupiah(voucher.totalIdr),
+                    onClear = onClearVoucher,
+                )
+            }
         }
 
         Spacer(Modifier.height(18.dp))
@@ -472,6 +519,66 @@ private fun FareSummary(
                     text = fare,
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+    }
+}
+
+// Panel yang menampilkan voucher yang berhasil diterapkan beserta potongannya.
+@Composable
+private fun VoucherAppliedPanel(
+    code: String,
+    description: String,
+    discount: String,
+    total: String,
+    onClear: () -> Unit,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = GreenSoft,
+        border = BorderStroke(1.dp, Green),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("panel_voucher"),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.LocalOffer,
+                contentDescription = null,
+                tint = Green,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = code,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Green,
+                )
+                Text(
+                    text = description.ifBlank { "Potongan $discount" },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "Hemat $discount · Total $total",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Green,
+                )
+            }
+            IconButton(
+                onClick = onClear,
+                modifier = Modifier.testTag("btn_clear_voucher"),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Hapus voucher",
+                    tint = Green,
                 )
             }
         }

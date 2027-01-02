@@ -34,6 +34,8 @@ import com.jetamp.taxitalaud.data.model.TripPage
 import com.jetamp.taxitalaud.data.model.TripResponse
 import com.jetamp.taxitalaud.data.model.TripStatusBody
 import com.jetamp.taxitalaud.data.model.UnregisterDeviceBody
+import com.jetamp.taxitalaud.data.model.VoucherPreviewRequest
+import com.jetamp.taxitalaud.data.model.VoucherPreviewResponse
 import com.jetamp.taxitalaud.data.remote.ApiException
 import com.jetamp.taxitalaud.data.remote.TalaudApi
 import com.jetamp.taxitalaud.data.remote.toApiException
@@ -122,6 +124,10 @@ class TalaudRepository(
     // --- Trips ---
     suspend fun estimate(pickup: GeoPoint, dropoff: GeoPoint, vehicleType: String): EstimateResponse =
         call { api.estimate(EstimateRequest(pickup, dropoff, vehicleType)) }
+
+    // Memeriksa kode voucher untuk sebuah tarif sebelum memesan.
+    suspend fun previewVoucher(code: String, fareIdr: Long): VoucherPreviewResponse =
+        call { api.previewVoucher(VoucherPreviewRequest(code.trim(), fareIdr)) }
 
     suspend fun createTrip(request: CreateTripRequest, idempotencyKey: String): TripResponse =
         call { api.createTrip(idempotencyKey, request) }
