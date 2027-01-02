@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Android 12+ menampilkan splash bawaan sistem. Latar putih dipakai agar
+         tepi logo (berpijakan putih) menyatu, dan ikon logo ditempatkan di zona
+         aman supaya tidak terpotong topeng bulat. -->
+    <style name="Theme.TaxiTalaud.Splash" parent="Theme.TaxiTalaud">
+        <item name="android:windowSplashScreenBackground">@color/white</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+    </style>
+</resources>

@@ -8,4 +8,9 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+
+    <!-- Tema saat peluncuran (splash): latar putih dengan logo di tengah. -->
+    <style name="Theme.TaxiTalaud.Splash" parent="Theme.TaxiTalaud">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+    </style>
 </resources>

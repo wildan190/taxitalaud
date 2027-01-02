@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.AirportShuttle
+import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.DirectionsBoat
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -43,6 +44,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.TwoWheeler
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jetamp.taxitalaud.data.local.Session
 import com.jetamp.taxitalaud.data.model.Announcement
+import com.jetamp.taxitalaud.data.model.MeResponse
 import com.jetamp.taxitalaud.data.model.PointEntry
 import com.jetamp.taxitalaud.data.model.Poi
 import com.jetamp.taxitalaud.data.model.TopUp
@@ -68,12 +72,16 @@ import com.jetamp.taxitalaud.ui.components.BrandLogo
 import com.jetamp.taxitalaud.ui.components.ConnectionDot
 import com.jetamp.taxitalaud.ui.components.DangerButton
 import com.jetamp.taxitalaud.ui.components.IconBadge
+import com.jetamp.taxitalaud.ui.components.KeyValueRow
 import com.jetamp.taxitalaud.ui.components.MessageBanner
 import com.jetamp.taxitalaud.ui.components.PrimaryButton
 import com.jetamp.taxitalaud.ui.components.SecondaryButton
 import com.jetamp.taxitalaud.ui.components.SectionCard
+import com.jetamp.taxitalaud.ui.components.StatusPill
 import com.jetamp.taxitalaud.ui.components.roleLabel
 import com.jetamp.taxitalaud.ui.components.shortName
+import com.jetamp.taxitalaud.ui.theme.Green
+import com.jetamp.taxitalaud.ui.theme.GreenSoft
 import com.jetamp.taxitalaud.util.Format
 
 // ─── Layar Beranda penumpang bergaya "TAXI TALAUD" ───────────────────────────
@@ -776,7 +784,11 @@ internal fun PassengerWalletTab(
 @Composable
 internal fun PassengerAccountTab(
     session: Session,
+    profile: MeResponse?,
+    walletBalance: Long?,
     connected: Boolean,
+    onOpenWallet: () -> Unit,
+    onOpenActivity: () -> Unit,
     onSwitchRole: (String) -> Unit,
     onLogout: () -> Unit,
 ) {
@@ -785,10 +797,55 @@ internal fun PassengerAccountTab(
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
-        TabHeader(title = "Akun", subtitle = "Kelola akun dan peran Anda")
+        TabHeader(title = "Akun", subtitle = "Kelola profil, dompet, dan peran Anda")
         Column(Modifier.padding(16.dp)) {
+            AccountHeroCard(session = session, profile = profile, connected = connected)
+            Spacer(Modifier.height(16.dp))
+
             SectionCard(
-                title = session.fullName.ifBlank { "Pengguna" },
+                title = "Informasi Akun",
+                subtitle = "Data akun yang terhubung",
+                icon = Icons.Filled.Badge,
+            ) {
+                KeyValueRow("Nama lengkap", session.fullName.ifBlank { "Pengguna" })
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                KeyValueRow("Email", profile?.email?.takeIf { it.isNotBlank() } ?: "—")
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                KeyValueRow("Nomor telepon", profile?.phone?.takeIf { it.isNotBlank() } ?: "—")
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                KeyValueRow("Status akun", accountStatusLabel(profile?.status ?: "ACTIVE"))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                KeyValueRow(
+                    label = "Peran",
+                    value = session.roles.joinToString(", ") { roleLabel(it) }
+                        .ifBlank { roleLabel(session.activeRole) },
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+
+            SectionCard(
+                title = "Pintasan",
+                subtitle = "Akses cepat fitur akun Anda",
+                icon = Icons.Filled.AccountBalanceWallet,
+            ) {
+                AccountMenuRow(
+                    icon = Icons.Filled.AccountBalanceWallet,
+                    title = "OrangePay",
+                    subtitle = walletBalance?.let { "Saldo ${Format.rupiah(it)}" } ?: "Dompet digital",
+                    onClick = onOpenWallet,
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                AccountMenuRow(
+                    icon = Icons.AutoMirrored.Filled.ReceiptLong,
+                    title = "Aktivitas",
+                    subtitle = "Riwayat perjalanan Anda",
+                    onClick = onOpenActivity,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+
+            SectionCard(
+                title = "Peran & Sesi",
                 subtitle = "Peran aktif: ${roleLabel(session.activeRole)}",
                 icon = Icons.Filled.Person,
             ) {
@@ -818,11 +875,147 @@ internal fun PassengerAccountTab(
                     )
                     Spacer(Modifier.height(10.dp))
                 }
-                DangerButton(text = "Keluar", onClick = onLogout)
+                DangerButton(
+                    text = "Keluar",
+                    onClick = onLogout,
+                    modifier = Modifier.testTag("btn_logout"),
+                )
             }
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+// Kartu identitas utama halaman Akun: avatar inisial, nama, kontak, dan status.
+@Composable
+private fun AccountHeroCard(session: Session, profile: MeResponse?, connected: Boolean) {
+    val status = profile?.status ?: "ACTIVE"
+    val active = status.uppercase() == "ACTIVE"
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AccountAvatar(name = session.fullName)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = session.fullName.ifBlank { "Pengguna" },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = profile?.email?.takeIf { it.isNotBlank() }
+                            ?: profile?.phone?.takeIf { it.isNotBlank() }
+                            ?: roleLabel(session.activeRole),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusPill(
+                    text = accountStatusLabel(status),
+                    container = if (active) Green else MaterialTheme.colorScheme.error,
+                )
+                Spacer(Modifier.width(10.dp))
+                ConnectionDot(connected = connected)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (connected) "Terhubung" else "Tidak terhubung",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+// Avatar bulat berisi inisial nama pengguna (maksimal dua huruf).
+@Composable
+private fun AccountAvatar(name: String) {
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = initialsOf(name),
+            color = Color.White,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+// Baris menu yang bisa ditekan pada kartu Pintasan (ikon, judul, subjudul, panah).
+@Composable
+private fun AccountMenuRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconBadge(
+            icon = icon,
+            tint = MaterialTheme.colorScheme.primary,
+            container = MaterialTheme.colorScheme.primaryContainer,
+            size = 40.dp,
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+// Dua huruf awal dari nama untuk ditampilkan pada avatar.
+private fun initialsOf(name: String): String =
+    name.trim().split(" ").filter { it.isNotBlank() }.take(2)
+        .map { it.first().uppercaseChar() }
+        .joinToString("")
+        .ifBlank { "?" }
+
+// Label status akun berbahasa Indonesia.
+private fun accountStatusLabel(status: String): String = when (status.uppercase()) {
+    "ACTIVE" -> "Aktif"
+    "PENDING" -> "Menunggu verifikasi"
+    "SUSPENDED" -> "Ditangguhkan"
+    "BANNED", "BLOCKED" -> "Diblokir"
+    else -> status.ifBlank { "Aktif" }
 }
 
 // Header oranye ringkas untuk tab selain Beranda.

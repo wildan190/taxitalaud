@@ -95,6 +95,47 @@ class PassengerViewModelTest {
     }
 
     @Test
+    fun `tarif tampil otomatis tanpa menekan tombol estimasi`() {
+        stubRegion()
+        coEvery { repo.estimate(any(), any(), any()) } returns EstimateResponse(
+            quote = Quote(
+                vehicleType = "TAXI", distanceKm = 7.5, durationMin = 15.0, total = 25_000,
+            ),
+        )
+        val viewModel = newViewModel()
+
+        // Memilih kedua titik sudah cukup membuat tarif dihitung & ditampilkan.
+        viewModel.selectPickup(bandara)
+        viewModel.selectDropoff(pasar)
+
+        assertEquals(25_000L, viewModel.state.value.estimate?.quote?.total)
+    }
+
+    @Test
+    fun `titik jemput default diisi dari lokasi GPS perangkat`() {
+        stubRegion()
+        coEvery { location.current(any(), any()) } returns GeoPoint(4.05, 126.70)
+        val viewModel = newViewModel()
+
+        viewModel.applyDeviceLocationIfAvailable()
+
+        assertEquals(4.05, viewModel.state.value.pickup?.lat ?: 0.0, 0.0001)
+        assertEquals("Lokasi saya", viewModel.state.value.pickupLabel)
+    }
+
+    @Test
+    fun `lokasi GPS tidak menimpa titik jemput yang sudah dipilih`() {
+        stubRegion()
+        coEvery { location.current(any(), any()) } returns GeoPoint(4.05, 126.70)
+        val viewModel = newViewModel()
+
+        viewModel.selectPickup(bandara)
+        viewModel.applyDeviceLocationIfAvailable()
+
+        assertEquals(bandara.name, viewModel.state.value.pickupLabel)
+    }
+
+    @Test
     fun `book membuat trip aktif`() {
         stubRegion()
         coEvery { repo.estimate(any(), any(), any()) } returns EstimateResponse(

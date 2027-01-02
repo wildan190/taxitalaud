@@ -21,7 +21,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -67,12 +69,16 @@ private fun TalaudApp(authViewModel: AuthViewModel = viewModel()) {
     val context = LocalContext.current
 
     // Izin lokasi diminta begitu pengguna masuk supaya titik jemput, posisi
-    // driver, dan heartbeat memakai GPS perangkat — bukan pusat peta.
+    // driver, dan heartbeat memakai GPS perangkat — bukan pusat peta. Status
+    // izin disimpan agar layar penumpang bisa mengisi titik jemput default dari
+    // GPS perangkat begitu izin diberikan.
+    var locationGranted by remember { mutableStateOf(AppGraph.container.location.hasPermission()) }
     val locationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { granted ->
         val allowed = granted[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             granted[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        locationGranted = allowed || AppGraph.container.location.hasPermission()
         if (!allowed) {
             Toast.makeText(
                 context,
@@ -136,6 +142,7 @@ private fun TalaudApp(authViewModel: AuthViewModel = viewModel()) {
                 )
                 else -> PassengerScreen(
                     session = current,
+                    locationGranted = locationGranted,
                     onSwitchRole = authViewModel::switchRole,
                     onLogout = authViewModel::logout,
                 )

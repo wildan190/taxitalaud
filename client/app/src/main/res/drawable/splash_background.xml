@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Latar splash untuk Android 11 ke bawah (tanpa splash bawaan sistem).
+     Dipakai putih polos karena berkas logo berpijakan putih, sehingga tepi
+     logo menyatu dan tak tampak sebagai kotak. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/white" />
+    <item
+        android:width="128dp"
+        android:height="128dp"
+        android:gravity="center"
+        android:drawable="@drawable/logo_taxi_talaud" />
+</layer-list>

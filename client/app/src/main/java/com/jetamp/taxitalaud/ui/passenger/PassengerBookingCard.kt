@@ -249,7 +249,7 @@ internal fun PassengerBookingCard(
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SecondaryButton(
-                text = "Estimasi",
+                text = "Muat ulang tarif",
                 onClick = onEstimate,
                 enabled = !state.loading,
                 modifier = Modifier

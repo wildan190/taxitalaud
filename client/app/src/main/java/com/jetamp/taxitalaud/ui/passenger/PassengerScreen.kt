@@ -41,6 +41,7 @@ private enum class PickerTarget { PICKUP, DROPOFF }
 @Composable
 fun PassengerScreen(
     session: Session,
+    locationGranted: Boolean,
     onSwitchRole: (String) -> Unit,
     onLogout: () -> Unit,
     viewModel: PassengerViewModel = viewModel(),
@@ -60,6 +61,12 @@ fun PassengerScreen(
     // dengan akun lain) agar pesanan/riwayat akun sebelumnya tidak ikut tampil.
     LaunchedEffect(session.userId) {
         viewModel.bindUser(session.userId)
+    }
+
+    // Isi titik jemput default dari GPS perangkat begitu izin lokasi tersedia,
+    // selama penumpang belum memilih titik sendiri.
+    LaunchedEffect(locationGranted) {
+        if (locationGranted) viewModel.applyDeviceLocationIfAvailable()
     }
 
     // Membuka halaman pembayaran Midtrans saat intent berhasil diminta.
@@ -219,7 +226,11 @@ fun PassengerScreen(
 
                     PassengerTab.ACCOUNT -> PassengerAccountTab(
                         session = session,
+                        profile = state.profile,
+                        walletBalance = state.walletBalance,
                         connected = state.realtimeConnected,
+                        onOpenWallet = { selectedTab = PassengerTab.WALLET },
+                        onOpenActivity = { selectedTab = PassengerTab.ACTIVITY },
                         onSwitchRole = onSwitchRole,
                         onLogout = onLogout,
                     )

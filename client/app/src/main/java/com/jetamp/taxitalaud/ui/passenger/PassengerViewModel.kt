@@ -49,6 +49,7 @@ class PassengerViewModel(
         observeRealtime()
         refresh()
         loadWallet()
+        loadProfile()
     }
 
     // Mengikat state ke pengguna aktif. Bila id berubah (mis. logout lalu masuk
@@ -65,6 +66,7 @@ class PassengerViewModel(
         uiState.value = PassengerUiState()
         refresh()
         loadWallet()
+        loadProfile()
     }
 
     // Memuat geofence, daftar POI, pengumuman, dan riwayat perjalanan.
@@ -95,16 +97,28 @@ class PassengerViewModel(
         }
     }
 
+    // Memuat profil akun (email, telepon, status) untuk halaman Akun. Kegagalan
+    // tidak dilaporkan sebagai galat global: halaman Akun tetap tampil memakai
+    // data sesi yang tersimpan di perangkat.
+    fun loadProfile() {
+        viewModelScope.launch {
+            runCatching { repo.me() }
+                .onSuccess { me -> uiState.update { it.copy(profile = me) } }
+        }
+    }
+
     fun selectPickup(poi: Poi) {
         uiState.update {
             it.copy(
                 pickup = GeoPoint(poi.lat, poi.lng),
                 pickupLabel = poi.name,
-                estimate = null,
                 route = emptyList(),
                 error = null,
             )
         }
+        // Titik lengkap: langsung hitung ulang tarif agar penumpang tahu harga
+        // sebelum menekan tombol pesan.
+        autoEstimate()
     }
 
     fun selectDropoff(poi: Poi) {
@@ -112,11 +126,11 @@ class PassengerViewModel(
             it.copy(
                 dropoff = GeoPoint(poi.lat, poi.lng),
                 dropoffLabel = poi.name,
-                estimate = null,
                 route = emptyList(),
                 error = null,
             )
         }
+        autoEstimate()
     }
 
     // Menyimpan detail alamat tujuan yang diketik penumpang (patokan, dll.).
@@ -135,11 +149,11 @@ class PassengerViewModel(
             it.copy(
                 pickup = point,
                 pickupLabel = address.ifBlank { "Titik jemput" },
-                estimate = null,
                 route = emptyList(),
                 error = null,
             )
         }
+        autoEstimate()
     }
 
     // Menetapkan titik tujuan dari hasil pemilihan di peta/alamat.
@@ -152,11 +166,11 @@ class PassengerViewModel(
             it.copy(
                 dropoff = point,
                 dropoffLabel = address.ifBlank { "Titik tujuan" },
-                estimate = null,
                 route = emptyList(),
                 error = null,
             )
         }
+        autoEstimate()
     }
 
     // Pencarian alamat (geocoding). Mengembalikan daftar tempat yang dapat dipilih.
@@ -175,18 +189,35 @@ class PassengerViewModel(
                 it.copy(
                     pickup = point ?: TALAUD_CENTER,
                     pickupLabel = if (point != null) "Lokasi saya" else "Pusat Melonguane",
-                    estimate = null,
                     route = emptyList(),
                     error = null,
                 )
             }
+            autoEstimate()
+        }
+    }
+
+    // Mengisi titik jemput dengan lokasi GPS perangkat saat layar penumpang
+    // dibuka, selama penumpang belum memilih titik sendiri. Ini membuat peta
+    // dan tarif langsung memakai posisi pengguna, bukan pusat kota.
+    fun applyDeviceLocationIfAvailable() {
+        if (uiState.value.pickup != null) return
+        viewModelScope.launch {
+            val point = location.current() ?: return@launch
+            uiState.update {
+                if (it.pickup != null) it
+                else it.copy(pickup = point, pickupLabel = "Lokasi saya", error = null)
+            }
+            autoEstimate()
         }
     }
 
     fun setVehicleType(type: String) {
         uiState.update {
-            it.copy(vehicleType = type, estimate = null, route = emptyList(), voucherPreview = null)
+            it.copy(vehicleType = type, route = emptyList(), voucherPreview = null)
         }
+        // Layanan berganti: tarif ikut dihitung ulang agar harga selalu terlihat.
+        autoEstimate()
     }
 
     // Menetapkan metode pembayaran pilihan penumpang.
@@ -265,6 +296,7 @@ class PassengerViewModel(
         uiState.update { it.copy(voucherCode = "", voucherPreview = null, error = null) }
     }
 
+    // Menghitung ulang tarif atas permintaan penumpang (tombol "Muat ulang tarif").
     fun estimate() {
         val current = uiState.value
         val pickup = current.pickup
@@ -273,9 +305,25 @@ class PassengerViewModel(
             uiState.update { it.copy(error = "Pilih titik jemput dan tujuan terlebih dahulu.") }
             return
         }
+        runEstimate(pickup, dropoff, current.vehicleType)
+    }
+
+    // Menghitung tarif otomatis begitu titik jemput & tujuan sudah lengkap (atau
+    // saat layanan berganti) sehingga penumpang tahu harganya sebelum memesan.
+    // Tidak melaporkan kesalahan bila titik belum lengkap — cukup diam.
+    private fun autoEstimate() {
+        val current = uiState.value
+        val pickup = current.pickup ?: return
+        val dropoff = current.dropoff ?: return
+        runEstimate(pickup, dropoff, current.vehicleType)
+    }
+
+    // Inti perhitungan tarif: memanggil server, lalu menyegarkan pratinjau rute,
+    // membatalkan voucher lama (tarif berubah), dan memilih metode pembayaran aktif.
+    private fun runEstimate(pickup: GeoPoint, dropoff: GeoPoint, vehicleType: String) {
         viewModelScope.launch {
             uiState.update { it.copy(loading = true, error = null) }
-            runCatching { repo.estimate(pickup, dropoff, current.vehicleType) }
+            runCatching { repo.estimate(pickup, dropoff, vehicleType) }
                 .onSuccess { resp ->
                     uiState.update {
                         it.copy(

@@ -4,6 +4,7 @@ import com.jetamp.taxitalaud.data.model.Announcement
 import com.jetamp.taxitalaud.data.model.EstimateResponse
 import com.jetamp.taxitalaud.data.model.GeoPoint
 import com.jetamp.taxitalaud.data.model.Geofence
+import com.jetamp.taxitalaud.data.model.MeResponse
 import com.jetamp.taxitalaud.data.model.Poi
 import com.jetamp.taxitalaud.data.model.PointEntry
 import com.jetamp.taxitalaud.data.model.TopUp
@@ -59,6 +60,9 @@ data class PassengerUiState(
     val pendingRating: Trip? = null,
     val ratingSubmitting: Boolean = false,
     val realtimeConnected: Boolean = false,
+    // Profil akun dari server (email, telepon, status). Null = belum dimuat;
+    // halaman Akun tetap tampil memakai data sesi bila ini belum tersedia.
+    val profile: MeResponse? = null,
     // Saldo dompet OrangePay (Rupiah). Null = belum dimuat dari server.
     val walletBalance: Long? = null,
     // Saldo poin bonus (10 poin per kelipatan Rp10.000 tiap transaksi). 1 poin = Rp1.

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikon splash Android 12+. Logo diperkecil dan dipusatkan agar berada di
+     dalam zona aman ikon (tidak terpotong topeng bulat sistem), sementara
+     latar putih splash menyatukan tepi logo. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="128dp"
+        android:height="128dp"
+        android:gravity="center"
+        android:drawable="@drawable/logo_taxi_talaud" />
+</layer-list>
