@@ -45,7 +45,4 @@ COPY --from=builder --chown=app:app /app/.output ./.output
 USER app
 EXPOSE 3000
 
-HEALTHCHECK --interval=30s --timeout=3s --start-period=20s \
-    CMD wget -qO- http://127.0.0.1:3000/ || exit 1
-
 CMD ["node", ".output/server/index.mjs"]

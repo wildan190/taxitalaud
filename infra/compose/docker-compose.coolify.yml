@@ -114,12 +114,6 @@ services:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
       - ADMIN_PHONE=${ADMIN_PHONE:-}
       - ADMIN_NAME=${ADMIN_NAME:-Administrator}
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
-      interval: 30s
-      timeout: 3s
-      retries: 3
-      start_period: 20s
     deploy:
       resources:
         limits:
@@ -139,12 +133,6 @@ services:
       - SERVICE_URL_ADMIN_3000
       # Panel memanggil API lewat domain publik API di atas.
       - NUXT_PUBLIC_API_BASE=${SERVICE_URL_API_8080}
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
-      interval: 30s
-      timeout: 3s
-      retries: 3
-      start_period: 20s
     deploy:
       resources:
         limits:

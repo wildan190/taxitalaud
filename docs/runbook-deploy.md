@@ -156,11 +156,13 @@ curl -fsS https://api.taxi-talaud.example.com/readyz    # status: ready + checks
 curl -fsSI https://admin.taxi-talaud.example.com/       # HTTP/2 200
 ```
 
-`/healthz` (juga `/`) selalu membalas **200** agar healthcheck container tidak
-membunuh proses saat dependensi terganggu; kondisinya ditandai
-`status: "degraded"` beserta `checks.postgres`/`checks.redis`. Pemeriksaan ketat
-ada di `/readyz`: ia membalas **503** `degraded` bila `postgres` atau `redis`
-tidak `ok`. Periksa `make prod-logs` untuk detail.
+`/healthz` (juga `/`) selalu membalas **200** dengan `status: ok|degraded`
+beserta `checks.postgres`/`checks.redis`. Pemeriksaan ketat ada di `/readyz`: ia
+membalas **503** `degraded` bila `postgres` atau `redis` tidak `ok`. Service
+`api`/`admin` sengaja **tidak** memasang Docker healthcheck (lihat
+`infra/compose/docker-compose.coolify.yml`) agar Coolify tidak me-restart
+container karena probe gagal; pemantauan cukup lewat endpoint di atas. Periksa
+`make prod-logs` untuk detail.
 
 Dokumentasi API (Scalar): `https://api.taxi-talaud.example.com/docs`.
 
@@ -260,8 +262,9 @@ Volume persisten: `pgdata`, `redisdata`, `caddydata` (sertifikat TLS).
   docker compose --env-file .env -f infra/compose/docker-compose.prod.yml logs -f api | jq 'select(.level=="ERROR")'
   ```
 
-- Healthcheck container: `api` (`wget /healthz`), `admin` (`wget /`),
-  `db` (`pg_isready`), `redis` (`redis-cli ping`).
+- Healthcheck container hanya di `db` (`pg_isready`) dan `redis`
+  (`redis-cli ping`) untuk mengatur urutan startup. `api`/`admin` tidak
+  memasang healthcheck agar Coolify tidak me-restart-nya.
 
 ---
 
