@@ -130,6 +130,12 @@ data class Trip(
     @SerialName("payment_method") val paymentMethod: String = "CASH",
     // Status pembayaran perjalanan (mis. PENDING/PAID/FAILED). Kosong bila belum ada.
     @SerialName("payment_status") val paymentStatus: String = "",
+    // Detail kanal pembayaran Midtrans Core API (VA/bill/QR) untuk trip ini.
+    @SerialName("payment_channel") val paymentChannel: String = "",
+    @SerialName("payment_number") val paymentNumber: String = "",
+    @SerialName("payment_biller_code") val paymentBillerCode: String = "",
+    @SerialName("payment_qr_url") val paymentQrUrl: String = "",
+    @SerialName("payment_expires_at") val paymentExpiresAt: String? = null,
     // Penilaian penumpang atas perjalanan (1–5) bila sudah dinilai.
     val rating: Int? = null,
     @SerialName("rating_comment") val ratingComment: String = "",
@@ -179,13 +185,23 @@ data class TripStatusBody(val status: String, val lat: Double? = null, val lng: 
 @Serializable
 data class CancelBody(val reason: String = "")
 
-// Respons pembuatan intent pembayaran (Midtrans Snap) untuk sebuah perjalanan.
-// `redirect_url` adalah halaman pembayaran yang dibuka di peramban.
+// Kanal pembayaran Midtrans yang dipilih penumpang saat membuat intent pembayaran.
+@Serializable
+data class PaymentChannelBody(val channel: String)
+
+// Respons pembuatan intent pembayaran untuk sebuah perjalanan. Untuk kanal Core
+// API (QRIS/bank) instruksi dibawa pada `number`/`biller_code`/`qr_url`;
+// `redirect_url` hanya terisi untuk kanal Snap (DANA).
 @Serializable
 data class PaymentIntentResponse(
     val provider: String = "MIDTRANS",
+    val channel: String = "",
     val token: String = "",
     @SerialName("redirect_url") val redirectUrl: String = "",
+    val number: String = "",
+    @SerialName("biller_code") val billerCode: String = "",
+    @SerialName("qr_url") val qrUrl: String = "",
+    @SerialName("expires_at") val expiresAt: String? = null,
 )
 
 @Serializable

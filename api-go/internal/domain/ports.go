@@ -74,9 +74,10 @@ type TripRepository interface {
 	// AddRating menyimpan penilaian penumpang dan mengembalikan agregat
 	// rating driver terbaru. Gagal bila trip sudah pernah dinilai.
 	AddRating(ctx context.Context, rating *TripRating) (*DriverRating, error)
-	// SavePaymentIntent menyimpan order_id dan token Snap pada trip lalu
-	// menandai pembayarannya menunggu penyelesaian.
-	SavePaymentIntent(ctx context.Context, tripID, orderID, token string) error
+	// SavePaymentIntent menyimpan order_id, token Snap, dan rincian instruksi
+	// pembayaran (kanal, nomor VA/bill, tautan QR) pada trip lalu menandai
+	// pembayarannya menunggu penyelesaian.
+	SavePaymentIntent(ctx context.Context, tripID, orderID, token string, charge PaymentCharge) error
 	// ByPaymentOrderID mengambil trip berdasarkan order_id Midtrans; dipakai
 	// untuk mencocokkan notifikasi webhook dengan perjalanannya.
 	ByPaymentOrderID(ctx context.Context, orderID string) (*Trip, error)

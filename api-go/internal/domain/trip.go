@@ -121,6 +121,13 @@ type Trip struct {
 	PaymentOrderID string        `json:"-"`
 	PaymentToken   string        `json:"-"`
 	PaymentStatus  PaymentStatus `json:"payment_status"`
+	// PaymentChannel, PaymentNumber, dan PaymentQRURL merinci instruksi
+	// pembayaran Midtrans Core API (VA/bill/QR) untuk ditampilkan ke penumpang.
+	PaymentChannel    string     `json:"payment_channel,omitempty"`
+	PaymentNumber     string     `json:"payment_number,omitempty"`
+	PaymentBillerCode string     `json:"payment_biller_code,omitempty"`
+	PaymentQRURL      string     `json:"payment_qr_url,omitempty"`
+	PaymentExpiresAt  *time.Time `json:"payment_expires_at,omitempty"`
 	RatingScore    *int          `json:"rating,omitempty"`
 	RatingComment  string        `json:"rating_comment,omitempty"`
 	CancelReason   string        `json:"cancel_reason,omitempty"`

@@ -62,6 +62,73 @@ func (m MidtransMode) Valid() bool {
 	return false
 }
 
+// MidtransChannel adalah kanal pembayaran daring yang dipilih penumpang saat
+// mengisi saldo dompet maupun membayar perjalanan.
+type MidtransChannel string
+
+const (
+	// MidtransChannelQRIS dibayar dengan memindai kode QR (semua aplikasi QRIS).
+	MidtransChannelQRIS MidtransChannel = "QRIS"
+	// MidtransChannelMandiri dibayar melalui Mandiri Virtual Account / e-channel.
+	MidtransChannelMandiri MidtransChannel = "MANDIRI"
+	// MidtransChannelBRI dibayar melalui BRI Virtual Account.
+	MidtransChannelBRI MidtransChannel = "BRI"
+	// MidtransChannelPermata dibayar melalui Permata Virtual Account.
+	MidtransChannelPermata MidtransChannel = "PERMATA"
+	// MidtransChannelCIMB dibayar melalui CIMB Niaga Virtual Account.
+	MidtransChannelCIMB MidtransChannel = "CIMB"
+	// MidtransChannelBNI dibayar melalui BNI Virtual Account.
+	MidtransChannelBNI MidtransChannel = "BNI"
+	// MidtransChannelDANA dibayar melalui dompet DANA (hanya lewat Snap).
+	MidtransChannelDANA MidtransChannel = "DANA"
+)
+
+// AllMidtransChannels memuat seluruh kanal pembayaran sesuai urutan tampilan.
+var AllMidtransChannels = []MidtransChannel{
+	MidtransChannelQRIS, MidtransChannelMandiri, MidtransChannelBRI,
+	MidtransChannelPermata, MidtransChannelCIMB, MidtransChannelBNI, MidtransChannelDANA,
+}
+
+// Valid melaporkan apakah kanal pembayaran dikenal.
+func (c MidtransChannel) Valid() bool {
+	for _, candidate := range AllMidtransChannels {
+		if candidate == c {
+			return true
+		}
+	}
+	return false
+}
+
+// UsesSnap melaporkan apakah kanal diproses lewat Snap (halaman pembayaran).
+// Hanya DANA yang tidak didukung Core API, sehingga tetap memakai Snap;
+// kanal lain memakai Core API yang mengembalikan nomor VA/bill atau QR.
+func (c MidtransChannel) UsesSnap() bool {
+	return c == MidtransChannelDANA
+}
+
+// ParseMidtransChannel mengubah string menjadi MidtransChannel dan menolak
+// nilai tak dikenal.
+func ParseMidtransChannel(raw string) (MidtransChannel, error) {
+	value := MidtransChannel(strings.ToUpper(strings.TrimSpace(raw)))
+	if !value.Valid() {
+		return "", ErrValidation("kanal pembayaran Midtrans tidak dikenal")
+	}
+	return value, nil
+}
+
+// PaymentCharge merinci instruksi pembayaran Core API yang ditampilkan ke
+// penumpang: nomor Virtual Account / bill key atau tautan gambar QR. Kosong
+// untuk kanal yang memakai halaman Snap (mis. DANA).
+type PaymentCharge struct {
+	Channel MidtransChannel
+	// Number adalah nomor Virtual Account (bank) atau bill key (Mandiri).
+	Number string
+	// BillerCode adalah kode biller Mandiri (mis. 70012); kosong untuk kanal lain.
+	BillerCode string
+	QRURL      string
+	ExpiresAt  *time.Time
+}
+
 // PaymentStatus adalah status pembayaran daring sebuah perjalanan.
 type PaymentStatus string
 

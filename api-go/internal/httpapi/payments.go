@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -17,17 +18,34 @@ import (
 // request biasa sebagai pengaman tambahan pada endpoint tanpa autentikasi JWT.
 const webhookBodyLimit = 64 << 10 // 64 KiB
 
-// createPaymentIntent membuat transaksi Snap untuk sebuah trip penumpang.
+// createPaymentIntentBody memuat kanal pembayaran yang dipilih penumpang.
+type createPaymentIntentBody struct {
+	Channel string `json:"channel"`
+}
+
+// createPaymentIntent membuat transaksi Midtrans untuk sebuah trip penumpang
+// sesuai kanal yang dipilih (QRIS/Mandiri/BRI/Permata/CIMB/BNI/DANA).
 func (s *server) createPaymentIntent(w http.ResponseWriter, r *http.Request) {
-	intent, err := s.deps.Payments.CreateIntent(r.Context(), chi.URLParam(r, "tripId"), authUser(r).ID)
+	var body createPaymentIntentBody
+	if err := httpx.Decode(r, &body); err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	intent, err := s.deps.Payments.CreateIntent(r.Context(), chi.URLParam(r, "tripId"),
+		authUser(r).ID, domain.MidtransChannel(strings.ToUpper(strings.TrimSpace(body.Channel))))
 	if err != nil {
 		httpx.Error(w, r, err)
 		return
 	}
 	httpx.JSON(w, r, http.StatusOK, paymentIntentResponse{
 		Provider:    intent.Provider,
+		Channel:     intent.Channel,
 		Token:       intent.Token,
 		RedirectURL: intent.RedirectURL,
+		Number:      intent.Number,
+		BillerCode:  intent.BillerCode,
+		QRURL:       intent.QRURL,
+		ExpiresAt:   intent.ExpiresAt,
 	})
 }
 

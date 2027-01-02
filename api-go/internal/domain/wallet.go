@@ -65,9 +65,16 @@ type TopUp struct {
 	Status         TopUpStatus
 	PaymentToken   string
 	PaymentType    string
-	PaidAt         *time.Time
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	// PaymentChannel, PaymentNumber, dan PaymentQRURL merinci instruksi
+	// pembayaran Midtrans Core API (VA/bill/QR) untuk ditampilkan ke penumpang.
+	PaymentChannel    string
+	PaymentNumber     string
+	PaymentBillerCode string
+	PaymentQRURL      string
+	PaymentExpiresAt  *time.Time
+	PaidAt            *time.Time
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
 
 // TopUpFilter membatasi daftar top-up yang diambil.

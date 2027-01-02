@@ -26,22 +26,26 @@ var _ domain.TopUpRepository = (*TopUpRepository)(nil)
 
 const topUpColumns = `t.id::text, t.user_id::text, COALESCE(u.full_name, ''),
 	t.order_id, t.gross_amount_idr, t.status, t.payment_token, t.payment_type,
+	t.payment_channel, t.payment_number, t.payment_biller_code, t.payment_qr_url, t.payment_expires_at,
 	t.paid_at, t.created_at, t.updated_at`
 
 // scanTopUp memetakan satu baris (dengan join users) menjadi entitas domain.
 func scanTopUp(row interface{ Scan(dest ...any) error }) (*domain.TopUp, error) {
 	var (
-		topup  domain.TopUp
-		paidAt sql.NullTime
+		topup          domain.TopUp
+		paymentExpires sql.NullTime
+		paidAt         sql.NullTime
 	)
 	if err := row.Scan(
 		&topup.ID, &topup.UserID, &topup.UserName,
 		&topup.OrderID, &topup.GrossAmountIDR, &topup.Status,
 		&topup.PaymentToken, &topup.PaymentType,
+		&topup.PaymentChannel, &topup.PaymentNumber, &topup.PaymentBillerCode, &topup.PaymentQRURL, &paymentExpires,
 		&paidAt, &topup.CreatedAt, &topup.UpdatedAt,
 	); err != nil {
 		return nil, err
 	}
+	topup.PaymentExpiresAt = nullTimePtr(paymentExpires)
 	topup.PaidAt = nullTimePtr(paidAt)
 	return &topup, nil
 }
@@ -55,11 +59,13 @@ func (r *TopUpRepository) Create(ctx context.Context, t *domain.TopUp) error {
 		t.Status = domain.TopUpStatusPending
 	}
 	const query = `
-		INSERT INTO topups (id, user_id, order_id, gross_amount_idr, status, payment_token, payment_type)
-		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7)
+		INSERT INTO topups (id, user_id, order_id, gross_amount_idr, status, payment_token, payment_type,
+			payment_channel, payment_number, payment_biller_code, payment_qr_url, payment_expires_at)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		RETURNING created_at, updated_at`
 	if err := r.db.QueryRowContext(ctx, query,
 		t.ID, t.UserID, t.OrderID, t.GrossAmountIDR, string(t.Status), t.PaymentToken, t.PaymentType,
+		t.PaymentChannel, t.PaymentNumber, t.PaymentBillerCode, t.PaymentQRURL, t.PaymentExpiresAt,
 	).Scan(&t.CreatedAt, &t.UpdatedAt); err != nil {
 		if isUniqueViolation(err, "topups_order_uniq") {
 			return domain.ErrConflict(domain.CodeConflict, "order top-up sudah dipakai")

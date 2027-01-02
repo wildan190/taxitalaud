@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -41,15 +42,20 @@ type pointPageDTO struct {
 
 // topUpDTO adalah satu transaksi top-up saldo dompet.
 type topUpDTO struct {
-	ID             string             `json:"id"`
-	UserID         string             `json:"user_id,omitempty"`
-	UserName       string             `json:"user_name,omitempty"`
-	OrderID        string             `json:"order_id"`
-	GrossAmountIDR int64              `json:"gross_amount_idr"`
-	Status         domain.TopUpStatus `json:"status"`
-	PaymentType    string             `json:"payment_type,omitempty"`
-	PaidAt         *time.Time         `json:"paid_at"`
-	CreatedAt      time.Time          `json:"created_at"`
+	ID                string             `json:"id"`
+	UserID            string             `json:"user_id,omitempty"`
+	UserName          string             `json:"user_name,omitempty"`
+	OrderID           string             `json:"order_id"`
+	GrossAmountIDR    int64              `json:"gross_amount_idr"`
+	Status            domain.TopUpStatus `json:"status"`
+	PaymentType       string             `json:"payment_type,omitempty"`
+	PaymentChannel    string             `json:"payment_channel,omitempty"`
+	PaymentNumber     string             `json:"payment_number,omitempty"`
+	PaymentBillerCode string             `json:"payment_biller_code,omitempty"`
+	PaymentQRURL      string             `json:"payment_qr_url,omitempty"`
+	PaymentExpiresAt  *time.Time         `json:"payment_expires_at,omitempty"`
+	PaidAt            *time.Time         `json:"paid_at"`
+	CreatedAt         time.Time          `json:"created_at"`
 }
 
 type topUpPageDTO struct {
@@ -59,25 +65,38 @@ type topUpPageDTO struct {
 	Offset int        `json:"offset"`
 }
 
-// topUpIntentResponse adalah hasil pembuatan niat top-up Snap.
+// topUpIntentResponse adalah hasil pembuatan niat top-up Midtrans. `channel`
+// adalah kanal yang dipilih; `number`/`biller_code`/`qr_url` merinci instruksi
+// Core API (kosong bila kanal memakai Snap/DANA), sedangkan `redirect_url` hanya
+// terisi untuk kanal Snap (DANA).
 type topUpIntentResponse struct {
-	Provider    string `json:"provider"`
-	Token       string `json:"token"`
-	RedirectURL string `json:"redirect_url"`
-	TopUpID     string `json:"topup_id"`
+	Provider    string                 `json:"provider"`
+	Channel     domain.MidtransChannel `json:"channel"`
+	Token       string                 `json:"token"`
+	RedirectURL string                 `json:"redirect_url"`
+	Number      string                 `json:"number"`
+	BillerCode  string                 `json:"biller_code"`
+	QRURL       string                 `json:"qr_url"`
+	ExpiresAt   *time.Time             `json:"expires_at"`
+	TopUpID     string                 `json:"topup_id"`
 }
 
 func toTopUpDTO(t domain.TopUp) topUpDTO {
 	return topUpDTO{
-		ID:             t.ID,
-		UserID:         t.UserID,
-		UserName:       t.UserName,
-		OrderID:        t.OrderID,
-		GrossAmountIDR: t.GrossAmountIDR,
-		Status:         t.Status,
-		PaymentType:    t.PaymentType,
-		PaidAt:         t.PaidAt,
-		CreatedAt:      t.CreatedAt,
+		ID:                t.ID,
+		UserID:            t.UserID,
+		UserName:          t.UserName,
+		OrderID:           t.OrderID,
+		GrossAmountIDR:    t.GrossAmountIDR,
+		Status:            t.Status,
+		PaymentType:       t.PaymentType,
+		PaymentChannel:    t.PaymentChannel,
+		PaymentNumber:     t.PaymentNumber,
+		PaymentBillerCode: t.PaymentBillerCode,
+		PaymentQRURL:      t.PaymentQRURL,
+		PaymentExpiresAt:  t.PaymentExpiresAt,
+		PaidAt:            t.PaidAt,
+		CreatedAt:         t.CreatedAt,
 	}
 }
 
@@ -147,25 +166,33 @@ func (s *server) listPointsHistory(w http.ResponseWriter, r *http.Request) {
 }
 
 type createTopUpBody struct {
-	AmountIDR int64 `json:"amount_idr"`
+	AmountIDR int64  `json:"amount_idr"`
+	Channel   string `json:"channel"`
 }
 
-// createTopUpIntent membuat transaksi Snap untuk menambah saldo dompet.
+// createTopUpIntent membuat transaksi Midtrans untuk menambah saldo dompet
+// sesuai kanal yang dipilih (QRIS/Mandiri/BRI/Permata/CIMB/BNI/DANA).
 func (s *server) createTopUpIntent(w http.ResponseWriter, r *http.Request) {
 	var body createTopUpBody
 	if err := httpx.Decode(r, &body); err != nil {
 		httpx.Error(w, r, err)
 		return
 	}
-	intent, err := s.deps.Payments.CreateTopUpIntent(r.Context(), authUser(r).ID, body.AmountIDR)
+	intent, err := s.deps.Payments.CreateTopUpIntent(r.Context(), authUser(r).ID, body.AmountIDR,
+		domain.MidtransChannel(strings.ToUpper(strings.TrimSpace(body.Channel))))
 	if err != nil {
 		httpx.Error(w, r, err)
 		return
 	}
 	httpx.JSON(w, r, http.StatusCreated, topUpIntentResponse{
 		Provider:    intent.Provider,
+		Channel:     intent.Channel,
 		Token:       intent.Token,
 		RedirectURL: intent.RedirectURL,
+		Number:      intent.Number,
+		BillerCode:  intent.BillerCode,
+		QRURL:       intent.QRURL,
+		ExpiresAt:   intent.ExpiresAt,
 		TopUpID:     intent.TopUpID,
 	})
 }

@@ -629,16 +629,29 @@ paths:
   /api/v1/trips/{tripId}/payment/intent:
     post:
       tags: [Pembayaran]
-      summary: Membuat niat pembayaran Midtrans Snap (penumpang)
+      summary: Membuat niat pembayaran Midtrans (penumpang)
       description: |
         Hanya penumpang pemilik trip, hanya untuk trip dengan metode pembayaran
-        `MIDTRANS`, dan selama pembayaran belum lunas. Server memanggil Midtrans
-        Snap lalu mengembalikan token dan URL pembayaran; `order_id` dan token
-        disimpan pada trip. Kredensial Midtrans diambil dari konfigurasi admin
-        pada database bila terisi, jika tidak dari environment.
+        `MIDTRANS`, dan selama pembayaran belum lunas. Klien memilih kanal
+        (`channel`): QRIS/Mandiri/BRI/Permata/CIMB/BNI memakai Midtrans Core API
+        dan mengembalikan instruksi VA/bill/QR; DANA memakai Snap dan
+        mengembalikan `redirect_url`. Kredensial Midtrans diambil dari
+        konfigurasi admin pada database bila terisi, jika tidak dari environment.
       parameters:
         - $ref: '#/components/parameters/TripId'
         - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channel]
+              properties:
+                channel:
+                  type: string
+                  description: Kanal Midtrans (QRIS, MANDIRI, BRI, PERMATA, CIMB, BNI, DANA).
+                  example: QRIS
       responses:
         '200':
           description: Niat pembayaran berhasil dibuat
@@ -2076,6 +2089,28 @@ components:
           allOf:
             - $ref: '#/components/schemas/PaymentStatus'
           description: Status pembayaran daring trip (relevan untuk metode MIDTRANS).
+        payment_channel:
+          type: string
+          description: |
+            Kanal pembayaran Midtrans yang dipilih penumpang (QRIS, MANDIRI, BRI,
+            PERMATA, CIMB, BNI, atau DANA). Kosong bila pembayaran daring belum
+            dimulai.
+          example: BRI
+        payment_number:
+          type: string
+          description: Nomor Virtual Account (bank) atau bill key (Mandiri) untuk kanal Core API.
+        payment_biller_code:
+          type: string
+          description: Kode biller Mandiri; kosong untuk kanal lain.
+        payment_qr_url:
+          type: string
+          format: uri
+          description: Tautan gambar QR untuk kanal QRIS.
+        payment_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Waktu kedaluwarsa pembayaran bila dikembalikan Midtrans.
         rating:
           type: integer
           nullable: true
@@ -2138,19 +2173,42 @@ components:
 
     PaymentIntentResponse:
       type: object
-      description: Niat pembayaran Snap yang dipakai klien untuk membuka halaman pembayaran Midtrans.
+      description: |
+        Niat pembayaran Midtrans untuk sebuah perjalanan. Untuk kanal Core API
+        (QRIS/Mandiri/BRI/Permata/CIMB/BNI) instruksi pembayaran dibawa pada
+        `number`/`biller_code`/`qr_url`; untuk kanal Snap (DANA) dipakai
+        `token`/`redirect_url`.
       properties:
         provider:
           type: string
           description: Penyedia pembayaran, selalu `MIDTRANS`.
           example: MIDTRANS
+        channel:
+          type: string
+          description: Kanal yang dipilih (QRIS, MANDIRI, BRI, PERMATA, CIMB, BNI, DANA).
+          example: QRIS
         token:
           type: string
-          description: Snap token untuk memulai pembayaran di sisi klien.
+          description: Token Snap untuk memulai pembayaran (hanya kanal DANA).
         redirect_url:
           type: string
           format: uri
-          description: URL halaman pembayaran Midtrans yang dapat dibuka langsung.
+          description: URL halaman pembayaran Midtrans (hanya kanal Snap/DANA).
+        number:
+          type: string
+          description: Nomor Virtual Account (bank) atau bill key (Mandiri) untuk kanal Core API.
+        biller_code:
+          type: string
+          description: Kode biller Mandiri; kosong untuk kanal lain.
+        qr_url:
+          type: string
+          format: uri
+          description: Tautan gambar QR untuk kanal QRIS.
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Waktu kedaluwarsa pembayaran bila dikembalikan Midtrans.
 
     MidtransNotification:
       type: object
@@ -2377,6 +2435,25 @@ components:
         gross_amount_idr: { type: integer, format: int64, example: 50000 }
         status: { $ref: '#/components/schemas/TopUpStatus' }
         payment_type: { type: string, example: gopay }
+        payment_channel:
+          type: string
+          description: Kanal Midtrans yang dipilih (QRIS, MANDIRI, BRI, PERMATA, CIMB, BNI, DANA).
+          example: BNI
+        payment_number:
+          type: string
+          description: Nomor Virtual Account (bank) atau bill key (Mandiri) untuk kanal Core API.
+        payment_biller_code:
+          type: string
+          description: Kode biller Mandiri; kosong untuk kanal lain.
+        payment_qr_url:
+          type: string
+          format: uri
+          description: Tautan gambar QR untuk kanal QRIS.
+        payment_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Waktu kedaluwarsa pembayaran bila dikembalikan Midtrans.
         paid_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
 
@@ -2392,7 +2469,7 @@ components:
 
     TopUpIntentRequest:
       type: object
-      required: [amount_idr]
+      required: [amount_idr, channel]
       properties:
         amount_idr:
           type: integer
@@ -2401,18 +2478,44 @@ components:
           maximum: 10000000
           example: 50000
           description: Nominal top-up dalam rupiah.
+        channel:
+          type: string
+          description: Kanal Midtrans yang dipilih (QRIS, MANDIRI, BRI, PERMATA, CIMB, BNI, DANA).
+          example: QRIS
 
     TopUpIntentResponse:
       type: object
-      description: Niat top-up Snap yang dipakai klien untuk membuka halaman pembayaran Midtrans.
+      description: |
+        Niat top-up Midtrans. Untuk kanal Core API (QRIS/Mandiri/BRI/Permata/
+        CIMB/BNI) instruksi pembayaran dibawa pada `number`/`biller_code`/
+        `qr_url`; untuk kanal Snap (DANA) dipakai `token`/`redirect_url`.
       properties:
         provider: { type: string, example: MIDTRANS }
+        channel:
+          type: string
+          description: Kanal yang dipilih (QRIS, MANDIRI, BRI, PERMATA, CIMB, BNI, DANA).
+          example: QRIS
         token:
           type: string
-          description: Token Snap untuk membuka halaman pembayaran.
+          description: Token Snap untuk membuka halaman pembayaran (hanya kanal DANA).
         redirect_url:
           type: string
-          description: URL halaman pembayaran Midtrans yang dapat dibuka langsung.
+          description: URL halaman pembayaran Midtrans (hanya kanal Snap/DANA).
+        number:
+          type: string
+          description: Nomor Virtual Account (bank) atau bill key (Mandiri) untuk kanal Core API.
+        biller_code:
+          type: string
+          description: Kode biller Mandiri; kosong untuk kanal lain.
+        qr_url:
+          type: string
+          format: uri
+          description: Tautan gambar QR untuk kanal QRIS.
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Waktu kedaluwarsa pembayaran bila dikembalikan Midtrans.
         topup_id:
           type: string
           format: uuid

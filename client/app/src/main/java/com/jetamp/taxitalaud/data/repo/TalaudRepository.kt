@@ -21,6 +21,7 @@ import com.jetamp.taxitalaud.data.model.OfferPage
 import com.jetamp.taxitalaud.data.model.OtpRequestBody
 import com.jetamp.taxitalaud.data.model.OtpRequestResponse
 import com.jetamp.taxitalaud.data.model.OtpVerifyBody
+import com.jetamp.taxitalaud.data.model.PaymentChannelBody
 import com.jetamp.taxitalaud.data.model.PaymentIntentResponse
 import com.jetamp.taxitalaud.data.model.PoiPage
 import com.jetamp.taxitalaud.data.model.PointPage
@@ -150,9 +151,10 @@ class TalaudRepository(
 
     suspend fun trip(tripId: String): TripResponse = call { api.trip(tripId) }
 
-    // Meminta intent pembayaran Midtrans Snap untuk sebuah perjalanan.
-    suspend fun paymentIntent(tripId: String): PaymentIntentResponse =
-        call { api.paymentIntent(tripId) }
+    // Meminta intent pembayaran Midtrans untuk sebuah perjalanan pada kanal yang
+    // dipilih (QRIS/MANDIRI/BRI/PERMATA/CIMB/BNI/DANA).
+    suspend fun paymentIntent(tripId: String, channel: String): PaymentIntentResponse =
+        call { api.paymentIntent(tripId, PaymentChannelBody(channel)) }
 
     suspend fun tripRoute(tripId: String): RouteResponse = call { api.tripRoute(tripId) }
 
@@ -175,9 +177,10 @@ class TalaudRepository(
     suspend fun topUps(limit: Int = 20, offset: Int = 0): TopUpPage =
         call { api.listTopUps(limit = limit, offset = offset) }
 
-    // Membuat intent top-up saldo (Midtrans Snap) untuk nominal tertentu.
-    suspend fun createTopUp(amountIdr: Long): TopUpIntent =
-        call { api.createTopUp(TopUpRequest(amountIdr)) }
+    // Membuat intent top-up saldo pada kanal Midtrans yang dipilih untuk nominal
+    // tertentu.
+    suspend fun createTopUp(amountIdr: Long, channel: String): TopUpIntent =
+        call { api.createTopUp(TopUpRequest(amountIdr, channel)) }
 
     // Detail satu top-up untuk memeriksa statusnya setelah pembayaran.
     suspend fun topUp(topUpId: String): TopUp = call { api.getTopUp(topUpId) }

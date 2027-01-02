@@ -10,11 +10,19 @@ import (
 // Pembayaran
 // ---------------------------------------------------------------------------
 
-// paymentIntentResponse adalah hasil pembuatan niat pembayaran Snap.
+// paymentIntentResponse adalah hasil pembuatan niat pembayaran Midtrans untuk
+// sebuah perjalanan. `channel` adalah kanal yang dipilih; `number`/`biller_code`/
+// `qr_url` merinci instruksi Core API (kosong bila kanal memakai Snap/DANA),
+// sedangkan `redirect_url` hanya terisi untuk kanal Snap (DANA).
 type paymentIntentResponse struct {
-	Provider    string `json:"provider"`
-	Token       string `json:"token"`
-	RedirectURL string `json:"redirect_url"`
+	Provider    string                 `json:"provider"`
+	Channel     domain.MidtransChannel `json:"channel"`
+	Token       string                 `json:"token"`
+	RedirectURL string                 `json:"redirect_url"`
+	Number      string                 `json:"number"`
+	BillerCode  string                 `json:"biller_code"`
+	QRURL       string                 `json:"qr_url"`
+	ExpiresAt   *time.Time             `json:"expires_at"`
 }
 
 // ---------------------------------------------------------------------------

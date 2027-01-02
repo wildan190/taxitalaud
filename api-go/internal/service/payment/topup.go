@@ -25,12 +25,16 @@ func topUpOrderIDFor(seed string, at time.Time) string {
 	return fmt.Sprintf("%s%s-%d", topUpOrderPrefix, short, at.Unix())
 }
 
-// CreateTopUpIntent membuat transaksi Snap untuk menambah saldo dompet
-// penumpang. Nominal dibatasi agar wajar dan Midtrans harus aktif.
-func (s *Service) CreateTopUpIntent(ctx context.Context, userID string, amountIDR int64) (Intent, error) {
+// CreateTopUpIntent membuat transaksi Midtrans untuk menambah saldo dompet
+// penumpang sesuai kanal yang dipilih. Nominal dibatasi agar wajar dan Midtrans
+// harus aktif.
+func (s *Service) CreateTopUpIntent(ctx context.Context, userID string, amountIDR int64, channel domain.MidtransChannel) (Intent, error) {
 	if amountIDR < domain.MinTopUpIDR || amountIDR > domain.MaxTopUpIDR {
 		return Intent{}, domain.ErrValidation(fmt.Sprintf(
 			"nominal top-up harus antara Rp%d dan Rp%d", domain.MinTopUpIDR, domain.MaxTopUpIDR))
+	}
+	if !channel.Valid() {
+		return Intent{}, domain.ErrValidation("pilih kanal pembayaran terlebih dahulu")
 	}
 	settings, err := s.payments.Get(ctx)
 	if err != nil {
@@ -50,33 +54,38 @@ func (s *Service) CreateTopUpIntent(ctx context.Context, userID string, amountID
 	}
 
 	orderID := topUpOrderIDFor(uuid.NewString(), s.clock.Now())
-	result, err := s.snap(mode, serverKey).CreateTransaction(ctx, TransactionParams{
-		OrderID:       orderID,
-		GrossAmount:   amountIDR,
-		CustomerName:  customerName,
-		CustomerPhone: customerPhone,
-	})
+	outcome, err := s.chargeMidtrans(ctx, mode, serverKey, orderID, amountIDR, channel, customerName, customerPhone)
 	if err != nil {
-		s.log.ErrorContext(ctx, "gagal membuat transaksi Snap top-up", "error", err, "user_id", userID)
+		s.log.ErrorContext(ctx, "gagal membuat transaksi Midtrans top-up", "error", err, "user_id", userID)
 		return Intent{}, domain.NewAPIError(http.StatusBadGateway, domain.CodeInternal,
 			"gagal membuat transaksi pembayaran Midtrans")
 	}
 
 	topup := &domain.TopUp{
-		ID:             uuid.NewString(),
-		UserID:         userID,
-		OrderID:        orderID,
-		GrossAmountIDR: amountIDR,
-		Status:         domain.TopUpStatusPending,
-		PaymentToken:   result.Token,
+		ID:                uuid.NewString(),
+		UserID:            userID,
+		OrderID:           orderID,
+		GrossAmountIDR:    amountIDR,
+		Status:            domain.TopUpStatusPending,
+		PaymentToken:      outcome.Token,
+		PaymentChannel:    string(channel),
+		PaymentNumber:     outcome.Number,
+		PaymentBillerCode: outcome.BillerCode,
+		PaymentQRURL:      outcome.QRURL,
+		PaymentExpiresAt:  outcome.ExpiresAt,
 	}
 	if err := s.topups.Create(ctx, topup); err != nil {
 		return Intent{}, err
 	}
 	return Intent{
 		Provider:    string(domain.PaymentMethodMidtrans),
-		Token:       result.Token,
-		RedirectURL: result.RedirectURL,
+		Channel:     channel,
+		Token:       outcome.Token,
+		RedirectURL: outcome.RedirectURL,
+		Number:      outcome.Number,
+		BillerCode:  outcome.BillerCode,
+		QRURL:       outcome.QRURL,
+		ExpiresAt:   outcome.ExpiresAt,
 		TopUpID:     topup.ID,
 	}, nil
 }

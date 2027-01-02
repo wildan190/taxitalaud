@@ -189,17 +189,26 @@ func (r *TripRepository) AddRating(ctx context.Context, rating *domain.TripRatin
 	return &aggregate, nil
 }
 
-// SavePaymentIntent menyimpan order_id dan token Snap pada trip lalu menandai
+// SavePaymentIntent menyimpan order_id, token Snap, dan rincian instruksi
+// pembayaran (kanal, nomor VA/bill, tautan QR) pada trip lalu menandai
 // pembayarannya menunggu penyelesaian.
-func (r *TripRepository) SavePaymentIntent(ctx context.Context, tripID, orderID, token string) error {
+func (r *TripRepository) SavePaymentIntent(ctx context.Context, tripID, orderID, token string, charge domain.PaymentCharge) error {
 	const query = `
 		UPDATE trips
-		SET payment_order_id = $2,
-		    payment_token    = $3,
-		    payment_status   = 'PENDING',
-		    updated_at       = now()
+		SET payment_order_id   = $2,
+		    payment_token      = $3,
+		    payment_channel    = $4,
+		    payment_number     = $5,
+		    payment_biller_code = $6,
+		    payment_qr_url     = $7,
+		    payment_expires_at = $8,
+		    payment_status     = 'PENDING',
+		    updated_at         = now()
 		WHERE id = $1::uuid`
-	if _, err := r.db.ExecContext(ctx, query, tripID, orderID, token); err != nil {
+	if _, err := r.db.ExecContext(ctx, query,
+		tripID, orderID, token, string(charge.Channel),
+		charge.Number, charge.BillerCode, charge.QRURL, charge.ExpiresAt,
+	); err != nil {
 		return fmt.Errorf("simpan transaksi pembayaran trip: %w", err)
 	}
 	return nil

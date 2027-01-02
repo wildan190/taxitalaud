@@ -35,10 +35,12 @@ data class PointPage(
     val offset: Int = 0,
 )
 
-// Permintaan pembuatan intent top-up saldo.
+// Permintaan pembuatan intent top-up saldo. `channel` adalah kanal Midtrans
+// yang dipilih (QRIS/MANDIRI/BRI/PERMATA/CIMB/BNI/DANA).
 @Serializable
 data class TopUpRequest(
     @SerialName("amount_idr") val amountIdr: Long,
+    val channel: String,
 )
 
 // Satu catatan top-up saldo dompet.
@@ -50,6 +52,12 @@ data class TopUp(
     // Status top-up: PENDING / PAID / FAILED.
     val status: String = "PENDING",
     @SerialName("payment_type") val paymentType: String = "",
+    // Detail instruksi Core API: kanal, nomor VA/bill, kode biller, URL QRIS.
+    @SerialName("payment_channel") val paymentChannel: String = "",
+    @SerialName("payment_number") val paymentNumber: String = "",
+    @SerialName("payment_biller_code") val paymentBillerCode: String = "",
+    @SerialName("payment_qr_url") val paymentQrUrl: String = "",
+    @SerialName("payment_expires_at") val paymentExpiresAt: String? = null,
     @SerialName("paid_at") val paidAt: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
@@ -63,12 +71,18 @@ data class TopUpPage(
     val offset: Int = 0,
 )
 
-// Respons pembuatan intent top-up (Midtrans Snap). `redirect_url` adalah halaman
-// pembayaran yang dibuka di peramban; `topup_id` dipakai untuk mengecek statusnya.
+// Respons pembuatan intent top-up. Untuk kanal Core API (QRIS/bank) instruksi
+// dibawa pada `number`/`biller_code`/`qr_url`; `redirect_url` hanya terisi untuk
+// kanal Snap (DANA). `topup_id` dipakai untuk mengecek statusnya.
 @Serializable
 data class TopUpIntent(
     val provider: String = "MIDTRANS",
+    val channel: String = "",
     val token: String = "",
     @SerialName("redirect_url") val redirectUrl: String = "",
+    val number: String = "",
+    @SerialName("biller_code") val billerCode: String = "",
+    @SerialName("qr_url") val qrUrl: String = "",
+    @SerialName("expires_at") val expiresAt: String? = null,
     @SerialName("topup_id") val topUpId: String = "",
 )

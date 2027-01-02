@@ -37,6 +37,9 @@ type TransactionParams struct {
 	GrossAmount   int64
 	CustomerName  string
 	CustomerPhone string
+	// EnabledPayments membatasi kanal yang ditawarkan halaman Snap (mis. ["dana"]).
+	// Kosong berarti Snap menampilkan seluruh kanal yang aktif di akun.
+	EnabledPayments []string
 }
 
 // TransactionResult adalah hasil pembuatan transaksi Snap.
@@ -93,6 +96,7 @@ type snap struct {
 type snapRequest struct {
 	TransactionDetails snapTransactionDetails `json:"transaction_details"`
 	CustomerDetails    *snapCustomerDetails   `json:"customer_details,omitempty"`
+	EnabledPayments    []string               `json:"enabled_payments,omitempty"`
 }
 
 type snapTransactionDetails struct {
@@ -120,6 +124,7 @@ func (s *snap) CreateTransaction(ctx context.Context, params TransactionParams) 
 			OrderID:     params.OrderID,
 			GrossAmount: params.GrossAmount,
 		},
+		EnabledPayments: params.EnabledPayments,
 	}
 	if name := strings.TrimSpace(params.CustomerName); name != "" || strings.TrimSpace(params.CustomerPhone) != "" {
 		body.CustomerDetails = &snapCustomerDetails{

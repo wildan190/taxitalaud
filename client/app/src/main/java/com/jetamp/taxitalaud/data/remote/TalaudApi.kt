@@ -21,6 +21,7 @@ import com.jetamp.taxitalaud.data.model.OfferPage
 import com.jetamp.taxitalaud.data.model.OtpRequestBody
 import com.jetamp.taxitalaud.data.model.OtpRequestResponse
 import com.jetamp.taxitalaud.data.model.OtpVerifyBody
+import com.jetamp.taxitalaud.data.model.PaymentChannelBody
 import com.jetamp.taxitalaud.data.model.PaymentIntentResponse
 import com.jetamp.taxitalaud.data.model.PoiPage
 import com.jetamp.taxitalaud.data.model.PointPage
@@ -160,9 +161,13 @@ interface TalaudApi {
     @GET("api/v1/trips/{tripId}")
     suspend fun trip(@Path("tripId") tripId: String): TripResponse
 
-    // Meminta intent pembayaran Midtrans Snap untuk sebuah perjalanan.
+    // Meminta intent pembayaran Midtrans untuk sebuah perjalanan. `channel`
+    // menentukan kanal (QRIS/MANDIRI/BRI/PERMATA/CIMB/BNI/DANA).
     @POST("api/v1/trips/{tripId}/payment/intent")
-    suspend fun paymentIntent(@Path("tripId") tripId: String): PaymentIntentResponse
+    suspend fun paymentIntent(
+        @Path("tripId") tripId: String,
+        @Body body: PaymentChannelBody,
+    ): PaymentIntentResponse
 
     // Geometri rute perjalanan (untuk digambar sebagai polyline di peta).
     @GET("api/v1/trips/{tripId}/route")

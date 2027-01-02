@@ -30,6 +30,7 @@ import com.jetamp.taxitalaud.data.local.Session
 import com.jetamp.taxitalaud.data.model.GeoPoint
 import com.jetamp.taxitalaud.ui.components.TalaudTopBar
 import com.jetamp.taxitalaud.util.openUrlInBrowser
+import kotlinx.coroutines.delay
 
 private enum class PickerTarget { PICKUP, DROPOFF }
 
@@ -53,6 +54,8 @@ fun PassengerScreen(
     var selectedTab by remember { mutableStateOf(PassengerTab.HOME) }
     var bookingOpen by remember { mutableStateOf(false) }
     var topUpOpen by remember { mutableStateOf(false) }
+    // Menandai dialog pemilih kanal pembayaran perjalanan sedang dibuka.
+    var payChannelOpen by remember { mutableStateOf(false) }
     // Menandai bahwa pemilih tujuan dibuka dari beranda sehingga setelah tujuan
     // dipilih aplikasi langsung membuka layar pemesanan.
     var bookAfterDestination by remember { mutableStateOf(false) }
@@ -83,9 +86,29 @@ fun PassengerScreen(
         viewModel.onTopUpRedirectHandled(opened)
     }
 
-    // Tutup dialog isi saldo begitu intent top-up dibuat (pembayaran dibuka di peramban).
-    LaunchedEffect(state.pendingTopUpId) {
-        if (state.pendingTopUpId != null) topUpOpen = false
+    // Tutup dialog isi saldo begitu intent top-up dibuat (pembayaran lanjut di
+    // panel instruksi VA/bill/QR atau di peramban untuk kanal Snap/DANA).
+    LaunchedEffect(state.pendingTopUpId, state.topUpCharge) {
+        if (state.pendingTopUpId != null || state.topUpCharge != null) topUpOpen = false
+    }
+
+    // Selama panel instruksi pembayaran trip terbuka, periksa statusnya berkala
+    // memakai endpoint detail trip (kanal Core API tidak membuka peramban).
+    LaunchedEffect(state.paymentCharge) {
+        if (state.paymentCharge == null) return@LaunchedEffect
+        while (true) {
+            delay(5_000)
+            viewModel.pollActiveTripPayment()
+        }
+    }
+
+    // Selama panel instruksi top-up terbuka, periksa statusnya berkala.
+    LaunchedEffect(state.topUpCharge) {
+        if (state.topUpCharge == null) return@LaunchedEffect
+        while (true) {
+            delay(5_000)
+            viewModel.pollTopUpCharge()
+        }
     }
 
     // Perjalanan aktif selalu ditampilkan agar pengguna tidak kehilangan
@@ -152,7 +175,7 @@ fun PassengerScreen(
                             driverPoint = state.driverPoint,
                             pickupRoute = state.pickupRoute,
                             paying = state.paymentInProgress,
-                            onPay = viewModel::payWithMidtrans,
+                            onPay = { payChannelOpen = true },
                             onCancel = { viewModel.cancelActiveTrip() },
                         )
                     }
@@ -316,6 +339,37 @@ fun PassengerScreen(
             onDismiss = { topUpOpen = false },
             onDismissError = viewModel::dismissMessages,
             onSubmit = viewModel::createTopUp,
+        )
+    }
+
+    // Pemilih kanal pembayaran perjalanan (muncul langsung tanpa halaman Snap).
+    if (payChannelOpen) {
+        PaymentChannelPickerDialog(
+            title = "Bayar perjalanan",
+            enabled = !state.paymentInProgress,
+            onPick = { channel ->
+                payChannelOpen = false
+                viewModel.payWithMidtrans(channel)
+            },
+            onDismiss = { payChannelOpen = false },
+        )
+    }
+
+    // Panel instruksi pembayaran perjalanan (nomor VA/bill atau kode QR QRIS).
+    state.paymentCharge?.let { charge ->
+        PaymentChargeDialog(
+            charge = charge,
+            onDismiss = viewModel::dismissPaymentCharge,
+            onCheckStatus = viewModel::pollActiveTripPayment,
+        )
+    }
+
+    // Panel instruksi pembayaran top-up saldo.
+    state.topUpCharge?.let { charge ->
+        PaymentChargeDialog(
+            charge = charge,
+            onDismiss = viewModel::dismissTopUpCharge,
+            onCheckStatus = viewModel::pollTopUpCharge,
         )
     }
 }

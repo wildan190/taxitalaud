@@ -21,6 +21,7 @@ type fakeTripRepo struct {
 	trip            *domain.Trip
 	savedOrderID    string
 	savedToken      string
+	savedCharge     domain.PaymentCharge
 	statusSet       domain.PaymentStatus
 	statusSetCalled bool
 }
@@ -29,8 +30,8 @@ func (f *fakeTripRepo) ByID(context.Context, string) (*domain.Trip, error) {
 	return f.trip, nil
 }
 
-func (f *fakeTripRepo) SavePaymentIntent(_ context.Context, _, orderID, token string) error {
-	f.savedOrderID, f.savedToken = orderID, token
+func (f *fakeTripRepo) SavePaymentIntent(_ context.Context, _, orderID, token string, charge domain.PaymentCharge) error {
+	f.savedOrderID, f.savedToken, f.savedCharge = orderID, token, charge
 	return nil
 }
 
@@ -89,7 +90,7 @@ func TestServiceCreateIntentSukses(t *testing.T) {
 	settings := &fakePaymentSettings{settings: &domain.PaymentSettings{}}
 	service := newTestService(trips, settings, Options{ServerKey: serverKey, Snap: factory, Logger: loggerBisu()})
 
-	intent, err := service.CreateIntent(context.Background(), trips.trip.ID, "penumpang-1")
+	intent, err := service.CreateIntent(context.Background(), trips.trip.ID, "penumpang-1", domain.MidtransChannelDANA)
 	if err != nil {
 		t.Fatalf("CreateIntent mengembalikan galat: %v", err)
 	}
@@ -119,7 +120,7 @@ func TestServiceCreateIntentBukanPemilik(t *testing.T) {
 	service := newTestService(trips, &fakePaymentSettings{settings: &domain.PaymentSettings{}},
 		Options{ServerKey: "SB-Mid-server-uji", Logger: loggerBisu()})
 
-	_, err := service.CreateIntent(context.Background(), "trip-1", "penumpang-lain")
+	_, err := service.CreateIntent(context.Background(), "trip-1", "penumpang-lain", domain.MidtransChannelQRIS)
 	if domain.AsAPIError(err).Status != http.StatusForbidden {
 		t.Fatalf("status = %d, ingin 403", domain.AsAPIError(err).Status)
 	}
@@ -134,7 +135,7 @@ func TestServiceCreateIntentMetodeBukanMidtrans(t *testing.T) {
 	service := newTestService(trips, &fakePaymentSettings{settings: &domain.PaymentSettings{}},
 		Options{ServerKey: "SB-Mid-server-uji", Logger: loggerBisu()})
 
-	_, err := service.CreateIntent(context.Background(), "trip-1", "penumpang-1")
+	_, err := service.CreateIntent(context.Background(), "trip-1", "penumpang-1", domain.MidtransChannelQRIS)
 	if domain.AsAPIError(err).Status != http.StatusConflict {
 		t.Fatalf("status = %d, ingin 409", domain.AsAPIError(err).Status)
 	}
@@ -150,7 +151,7 @@ func TestServiceCreateIntentTanpaKredensial(t *testing.T) {
 	service := newTestService(trips, &fakePaymentSettings{settings: &domain.PaymentSettings{}},
 		Options{Logger: loggerBisu()})
 
-	_, err := service.CreateIntent(context.Background(), "trip-1", "penumpang-1")
+	_, err := service.CreateIntent(context.Background(), "trip-1", "penumpang-1", domain.MidtransChannelQRIS)
 	apiErr := domain.AsAPIError(err)
 	if apiErr.Status != http.StatusConflict {
 		t.Fatalf("status = %d, ingin 409", apiErr.Status)

@@ -38,6 +38,7 @@ SELECT t.id::text, t.passenger_id::text, pu.full_name,
        t.created_at, t.updated_at,
        r.score, COALESCE(r.comment, ''), t.payment_method,
        t.payment_order_id, t.payment_token, t.payment_status,
+       t.payment_channel, t.payment_number, t.payment_biller_code, t.payment_qr_url, t.payment_expires_at,
        t.voucher_code, t.discount_idr,
        t.cargo_description, t.cargo_recipient_name, t.cargo_recipient_phone, t.boat_type,
        t.points_earned, t.points_redeemed, t.points_discount_idr, t.driver_fare_idr
@@ -50,14 +51,15 @@ LEFT JOIN trip_ratings r ON r.trip_id = t.id`
 // scanTrip memetakan satu baris tripSelect menjadi entitas domain.
 func scanTrip(row interface{ Scan(dest ...any) error }) (*domain.Trip, error) {
 	var (
-		trip        domain.Trip
-		snapshot    []byte
-		assigned    sql.NullTime
-		arriving    sql.NullTime
-		started     sql.NullTime
-		completed   sql.NullTime
-		cancelled   sql.NullTime
-		ratingScore sql.NullInt64
+		trip           domain.Trip
+		snapshot       []byte
+		assigned       sql.NullTime
+		arriving       sql.NullTime
+		started        sql.NullTime
+		completed      sql.NullTime
+		cancelled      sql.NullTime
+		paymentExpires sql.NullTime
+		ratingScore    sql.NullInt64
 	)
 	if err := row.Scan(
 		&trip.ID, &trip.PassengerID, &trip.PassengerName,
@@ -71,6 +73,7 @@ func scanTrip(row interface{ Scan(dest ...any) error }) (*domain.Trip, error) {
 		&trip.CreatedAt, &trip.UpdatedAt,
 		&ratingScore, &trip.RatingComment, &trip.PaymentMethod,
 		&trip.PaymentOrderID, &trip.PaymentToken, &trip.PaymentStatus,
+		&trip.PaymentChannel, &trip.PaymentNumber, &trip.PaymentBillerCode, &trip.PaymentQRURL, &paymentExpires,
 		&trip.VoucherCode, &trip.DiscountIDR,
 		&trip.CargoDescription, &trip.CargoRecipientName, &trip.CargoRecipientPhone, &trip.BoatType,
 		&trip.PointsEarned, &trip.PointsRedeemed, &trip.PointsDiscountIDR, &trip.DriverFareIDR,
@@ -82,6 +85,7 @@ func scanTrip(row interface{ Scan(dest ...any) error }) (*domain.Trip, error) {
 	trip.StartedAt = nullTimePtr(started)
 	trip.CompletedAt = nullTimePtr(completed)
 	trip.CancelledAt = nullTimePtr(cancelled)
+	trip.PaymentExpiresAt = nullTimePtr(paymentExpires)
 	if ratingScore.Valid {
 		score := int(ratingScore.Int64)
 		trip.RatingScore = &score

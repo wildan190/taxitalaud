@@ -55,6 +55,9 @@ data class PassengerUiState(
     val paymentRedirectUrl: String? = null,
     // Pengguna sudah membuka halaman pembayaran & menunggu kembali untuk cek status.
     val awaitingPaymentReturn: Boolean = false,
+    // Instruksi pembayaran Core API (VA/bill/QR) untuk trip aktif. Terisi setelah
+    // kanal dipilih; null bila tidak ada instruksi yang sedang ditampilkan.
+    val paymentCharge: PaymentChargeInfo? = null,
     val history: List<Trip> = emptyList(),
     // Perjalanan selesai yang menunggu penilaian penumpang.
     val pendingRating: Trip? = null,
@@ -79,4 +82,17 @@ data class PassengerUiState(
     val topUpRedirectUrl: String? = null,
     // Id top-up yang menunggu penyelesaian setelah pengguna kembali dari pembayaran.
     val pendingTopUpId: String? = null,
+    // Instruksi pembayaran Core API (VA/bill/QR) untuk top-up saldo.
+    val topUpCharge: PaymentChargeInfo? = null,
+)
+
+// Instruksi pembayaran Midtrans Core API yang ditampilkan ke penumpang: nomor
+// Virtual Account bank, bill key/biller code Mandiri, atau tautan gambar QRIS.
+data class PaymentChargeInfo(
+    val channel: String = "",
+    val number: String = "",
+    val billerCode: String = "",
+    val qrUrl: String = "",
+    val expiresAt: String? = null,
+    val amountIdr: Long = 0,
 )

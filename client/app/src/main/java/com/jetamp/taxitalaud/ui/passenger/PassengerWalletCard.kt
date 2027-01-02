@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.History
@@ -50,8 +53,8 @@ import com.jetamp.taxitalaud.util.Format
 // Nominal top-up cepat yang ditawarkan (Rupiah).
 private val TopUpPresets = listOf(20_000L, 50_000L, 100_000L, 200_000L)
 
-// Dialog isi saldo OrangePay: pilih nominal cepat atau ketik nominal sendiri,
-// lalu lanjut ke halaman pembayaran Midtrans Snap.
+// Dialog isi saldo OrangePay: pilih metode pembayaran (QRIS/Mandiri/BRI/
+// Permata/CIMB/BNI/DANA) dan nominal, lalu lanjut membuat transaksi Midtrans.
 @Composable
 internal fun TopUpDialog(
     balance: Long?,
@@ -59,10 +62,12 @@ internal fun TopUpDialog(
     error: String?,
     onDismiss: () -> Unit,
     onDismissError: () -> Unit,
-    onSubmit: (Long) -> Unit,
+    onSubmit: (Long, String) -> Unit,
 ) {
     // Nominal bebas yang sedang diketik penumpang (hanya angka).
     var amountText by remember { mutableStateOf("") }
+    // Kanal pembayaran terpilih; bawaannya QRIS (kanal paling umum).
+    var channel by remember { mutableStateOf(PaymentChannelOptions.first().code) }
     val amount = amountText.toLongOrNull() ?: 0L
     val valid = amount > 0
 
@@ -71,7 +76,11 @@ internal fun TopUpDialog(
         shape = MaterialTheme.shapes.large,
         title = { Text("Isi Saldo OrangePay", fontWeight = FontWeight.Bold) },
         text = {
-            Column {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
                 Text(
                     text = "Saldo saat ini: ${Format.rupiah(balance ?: 0L)}",
                     style = MaterialTheme.typography.bodyMedium,
@@ -113,8 +122,33 @@ internal fun TopUpDialog(
                         .fillMaxWidth()
                         .testTag("field_topup_amount"),
                 )
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = "Mau top-up via apa?",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                PaymentChannelOptions.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { option ->
+                            TopUpPresetChip(
+                                label = option.label,
+                                selected = channel == option.code,
+                                enabled = !submitting,
+                                onClick = { channel = option.code },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("chip_channel_${option.code}"),
+                            )
+                        }
+                        // Isi ruang kosong bila jumlah kanal ganjil pada baris ini.
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
                 if (error != null) {
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(4.dp))
                     MessageBanner(
                         message = error,
                         isError = true,
@@ -126,7 +160,7 @@ internal fun TopUpDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSubmit(amount) },
+                onClick = { onSubmit(amount, channel) },
                 enabled = valid && !submitting,
                 modifier = Modifier.testTag("btn_submit_topup"),
             ) {
