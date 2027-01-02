@@ -46,7 +46,10 @@ class RealtimeClient(
     private val lock = Any()
 
     private var socket: WebSocket? = null
-    private var token: String? = null
+    // Sumber token terbaru; dibaca ulang setiap kali menyambung/menyambung ulang
+    // agar koneksi memakai access token yang belum kedaluwarsa.
+    private var tokenProvider: (() -> String?)? = null
+    private var currentToken: String? = null
     private var reconnectJob: Job? = null
     private var attempt = 0
 
@@ -64,11 +67,30 @@ class RealtimeClient(
     private val _connected = MutableStateFlow(false)
     val connected: StateFlow<Boolean> = _connected.asStateFlow()
 
-    fun connect(token: String) {
+    fun connect(tokenProvider: () -> String?) {
         synchronized(lock) {
             closed = false
-            this.token = token
+            this.tokenProvider = tokenProvider
+            val token = tokenProvider() ?: return
+            currentToken = token
             if (socket != null || reconnectJob?.isActive == true) return
+            attempt = 0
+            openSocketLocked(token)
+        }
+    }
+
+    // Menyambung ulang memakai token terbaru (mis. setelah access token
+    // diperbarui). Hanya bertindak bila klien memang sedang ingin tersambung.
+    fun reconnectWithFreshToken() {
+        synchronized(lock) {
+            if (closed) return
+            val token = tokenProvider?.invoke() ?: return
+            if (token == currentToken && socket != null) return
+            currentToken = token
+            reconnectJob?.cancel()
+            reconnectJob = null
+            socket?.close(1000, "token diperbarui")
+            socket = null
             attempt = 0
             openSocketLocked(token)
         }
@@ -89,7 +111,8 @@ class RealtimeClient(
             reconnectJob = null
             socket?.close(1000, "keluar")
             socket = null
-            token = null
+            tokenProvider = null
+            currentToken = null
             attempt = 0
             subscriptions.clear()
         }
@@ -139,7 +162,7 @@ class RealtimeClient(
             if (socket === webSocket) socket = null
             // Socket lain masih aktif (mis. hasil sambung ulang) — jangan ganggu.
             if (socket != null) return
-            if (closed || token == null) return
+            if (closed || tokenProvider == null) return
             if (reconnectJob?.isActive == true) return
 
             val delayMs = backoffDelay(attempt)
@@ -148,8 +171,11 @@ class RealtimeClient(
                 delay(delayMs)
                 synchronized(lock) {
                     if (!closed) {
-                        val currentToken = token
-                        if (currentToken != null && socket == null) openSocketLocked(currentToken)
+                        val token = tokenProvider?.invoke()
+                        if (token != null && socket == null) {
+                            currentToken = token
+                            openSocketLocked(token)
+                        }
                     }
                 }
             }

@@ -166,7 +166,9 @@ class AuthViewModel(
     private fun applySession(session: AuthSession) {
         val saved = session.toSession()
         store.save(saved)
-        realtime.connect(saved.accessToken)
+        // Token dibaca lewat penyedia agar sambung ulang WebSocket selalu memakai
+        // access token terbaru (hasil pembaruan otomatis).
+        realtime.connect { store.accessToken() }
         // Daftarkan token FCM perangkat untuk sesi akun ini (server upsert).
         devices.register()
         _state.update { AuthUiState() }

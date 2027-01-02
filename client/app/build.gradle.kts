@@ -51,6 +51,10 @@ android {
             "GOOGLE_WEB_CLIENT_ID",
             "\"913143241134-sl8ah3tt6a75i0ss36uqfu09ueovr074.apps.googleusercontent.com\"",
         )
+
+        // Repo GitHub sumber rilis APK. Aplikasi tidak dipasarkan di Play Store
+        // sehingga pembaruan diperiksa dari GitHub Releases repo ini (owner/name).
+        buildConfigField("String", "GITHUB_REPO", "\"wildan190/taxitalaud\"")
     }
 
     // Tanda tangan rilis hanya dibuat bila keystore tersedia (lihat variabel di

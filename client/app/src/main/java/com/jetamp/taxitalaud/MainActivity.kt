@@ -38,6 +38,9 @@ import com.jetamp.taxitalaud.ui.auth.LoginScreen
 import com.jetamp.taxitalaud.ui.driver.DriverScreen
 import com.jetamp.taxitalaud.ui.passenger.PassengerScreen
 import com.jetamp.taxitalaud.ui.theme.TaxiTalaudTheme
+import com.jetamp.taxitalaud.ui.update.UpdateDialog
+import com.jetamp.taxitalaud.ui.update.UpdateViewModel
+import com.jetamp.taxitalaud.util.openUrlInBrowser
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,9 +64,13 @@ class MainActivity : ComponentActivity() {
 // Navigasi berbasis sesi: belum masuk -> Login; peran DRIVER -> layar driver;
 // selain itu -> layar penumpang. Pergantian peran menukar sesi di server.
 @Composable
-private fun TalaudApp(authViewModel: AuthViewModel = viewModel()) {
+private fun TalaudApp(
+    authViewModel: AuthViewModel = viewModel(),
+    updateViewModel: UpdateViewModel = viewModel(),
+) {
     val session by AppGraph.container.tokenStore.session.collectAsStateWithLifecycle()
     val authState by authViewModel.state.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val current = session
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -125,6 +132,16 @@ private fun TalaudApp(authViewModel: AuthViewModel = viewModel()) {
         }
     }
 
+    // Pesan dari alur pembaruan aplikasi (mis. unduhan gagal) ditampilkan
+    // sebagai snackbar di atas layar apa pun.
+    LaunchedEffect(updateState.message) {
+        val message = updateState.message
+        if (message != null) {
+            snackbarHostState.showSnackbar(message)
+            updateViewModel.clearMessage()
+        }
+    }
+
     Surface(
         // testTagsAsResourceId memungkinkan Maestro membaca testTag Compose.
         modifier = Modifier
@@ -151,6 +168,20 @@ private fun TalaudApp(authViewModel: AuthViewModel = viewModel()) {
                 hostState = snackbarHostState,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
+            // Dialog pembaruan tampil di atas layar apa pun begitu rilis baru
+            // terdeteksi (aplikasi tidak dipasarkan di Play Store).
+            val update = updateState.update
+            if (updateState.visible && update != null) {
+                UpdateDialog(
+                    update = update,
+                    downloading = updateState.downloading,
+                    downloaded = updateState.downloaded,
+                    onDownload = updateViewModel::download,
+                    onInstall = updateViewModel::install,
+                    onOpenRelease = { openUrlInBrowser(context, update.releaseUrl) },
+                    onDismiss = updateViewModel::dismiss,
+                )
+            }
         }
     }
 }

@@ -7,6 +7,10 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Notifikasi pembaruan perjalanan (wajib diminta runtime di Android 13+). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Memasang APK pembaruan yang diunduh dari GitHub Releases (di luar Play
+         Store). Pengguna tetap diminta mengizinkan "pasang aplikasi tidak
+         dikenal" lewat pengaturan sistem. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Agar aplikasi dapat menemukan aplikasi peta eksternal (Android 11+). -->
     <queries>

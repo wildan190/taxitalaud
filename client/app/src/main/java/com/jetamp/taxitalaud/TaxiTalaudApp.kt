@@ -17,8 +17,11 @@ class TaxiTalaudApp : Application() {
         Notifications.ensureChannel(this)
         // Pulihkan koneksi realtime saat aplikasi dibuka dengan sesi tersimpan.
         // Tanpa ini, WebSocket hanya tersambung setelah login ulang sehingga
-        // pembaruan trip tidak mengalir pada cold start.
-        container.tokenStore.accessToken()?.let { container.realtime.connect(it) }
+        // pembaruan trip tidak mengalir pada cold start. Token dibaca lewat
+        // penyedia agar sambung ulang memakai token yang sudah diperbarui.
+        if (container.tokenStore.current() != null) {
+            container.realtime.connect { container.tokenStore.accessToken() }
+        }
         // Daftarkan ulang token push perangkat bila sesi tersimpan; berguna saat
         // token berputar sementara aplikasi tidak berjalan.
         container.deviceRegistrar.register()
