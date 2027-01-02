@@ -13,13 +13,34 @@ import (
 	"github.com/jetamp/taxi-talaud/api-go/internal/platform/httpx"
 )
 
-// healthz melaporkan bahwa proses server hidup.
+// healthz melaporkan bahwa proses server hidup sekaligus menandai kondisi
+// dependensi inti (PostgreSQL/Redis). Respons selalu 200 agar container tidak
+// dianggap mati/berhenti saat salah satu dependensi sedang terganggu — kondisi
+// itu ditandai `status: "degraded"` alih-alih memicu restart (yang akan
+// membuat masalah makin parah). Pemeriksaan ketat ada di readyz (503).
 func (s *server) healthz(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+
+	checks := readyChecks{Postgres: "ok", Redis: "ok"}
+	if err := s.deps.DB.PingContext(ctx); err != nil {
+		checks.Postgres = "error"
+	}
+	if err := s.deps.Redis.Ping(ctx).Err(); err != nil {
+		checks.Redis = "error"
+	}
+
+	status := "ok"
+	if checks.Postgres != "ok" || checks.Redis != "ok" {
+		status = "degraded"
+	}
+
 	httpx.JSON(w, r, http.StatusOK, healthResponse{
-		Status:  "ok",
+		Status:  status,
 		App:     appName,
 		Version: Version,
 		Env:     string(s.deps.Config.AppEnv),
+		Checks:  checks,
 		Time:    time.Now().UTC(),
 	})
 }

@@ -7,11 +7,12 @@ import "time"
 // ---------------------------------------------------------------------------
 
 type healthResponse struct {
-	Status  string    `json:"status"`
-	App     string    `json:"app"`
-	Version string    `json:"version"`
-	Env     string    `json:"env"`
-	Time    time.Time `json:"time"`
+	Status  string      `json:"status"`
+	App     string      `json:"app"`
+	Version string      `json:"version"`
+	Env     string      `json:"env"`
+	Checks  readyChecks `json:"checks"`
+	Time    time.Time   `json:"time"`
 }
 
 type readyChecks struct {

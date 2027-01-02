@@ -77,6 +77,10 @@ func New(deps Deps) http.Handler {
 		httpx.Error(w, r, domain.ErrNotFound("endpoint"))
 	})
 
+	// Rute kesehatan. `/` disediakan sebagai alias agar healthcheck yang
+	// memeriksa akar (mis. default Coolify/Traefik) tidak menerima 404 —
+	// respons 404 membuat container dianggap sehat-gagal dan direstart.
+	r.Get("/", s.healthz)
 	r.Get("/healthz", s.healthz)
 	r.Get("/readyz", s.readyz)
 

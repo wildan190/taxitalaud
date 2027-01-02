@@ -42,10 +42,23 @@ security:
   - bearerAuth: []
 
 paths:
+  /:
+    get:
+      tags: [Health]
+      summary: Alias liveness probe (agar healthcheck akar tidak 404)
+      security: []
+      responses:
+        '200':
+          description: Server hidup (status `degraded` bila dependensi terganggu)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
   /healthz:
     get:
       tags: [Health]
-      summary: Liveness probe
+      summary: Liveness probe (selalu 200; `degraded` bila dependensi terganggu)
       security: []
       responses:
         '200':
@@ -1272,10 +1285,15 @@ components:
     HealthResponse:
       type: object
       properties:
-        status: { type: string, example: ok }
+        status: { type: string, enum: [ok, degraded], example: ok }
         app: { type: string, example: taxi-talaud-api }
         version: { type: string }
         env: { type: string }
+        checks:
+          type: object
+          properties:
+            postgres: { type: string, enum: [ok, error] }
+            redis: { type: string, enum: [ok, error] }
         time: { type: string, format: date-time }
 
     ReadyResponse:

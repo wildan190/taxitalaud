@@ -63,7 +63,7 @@ defineProps<{
         </dt>
         <dd>
           <UBadge
-            :color="health?.status === 'ok' ? 'success' : 'neutral'"
+            :color="health?.status === 'ok' ? 'success' : health?.status === 'degraded' ? 'warning' : 'neutral'"
             variant="subtle"
           >
             {{ health?.status || '-' }}

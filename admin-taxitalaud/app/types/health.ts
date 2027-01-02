@@ -4,10 +4,14 @@
 
 /** Respons `GET /healthz`. */
 export interface HealthResponse {
-  status?: string
+  status?: 'ok' | 'degraded'
   app?: string
   version?: string
   env?: string
+  checks?: {
+    postgres?: 'ok' | 'error'
+    redis?: 'ok' | 'error'
+  }
   time?: string
 }
 

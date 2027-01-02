@@ -151,12 +151,15 @@ diterapkan tidak dijalankan ulang.
 ## 5. Verifikasi Pasca-Deploy
 
 ```bash
-curl -fsS https://api.taxi-talaud.example.com/healthz
-curl -fsS https://api.taxi-talaud.example.com/readyz   # status: ready + checks postgres/redis
+curl -fsS https://api.taxi-talaud.example.com/healthz   # 200, status: ok|degraded
+curl -fsS https://api.taxi-talaud.example.com/readyz    # status: ready + checks postgres/redis
 curl -fsSI https://admin.taxi-talaud.example.com/       # HTTP/2 200
 ```
 
-`/readyz` mengembalikan `degraded` bila salah satu dari `postgres` atau `redis`
+`/healthz` (juga `/`) selalu membalas **200** agar healthcheck container tidak
+membunuh proses saat dependensi terganggu; kondisinya ditandai
+`status: "degraded"` beserta `checks.postgres`/`checks.redis`. Pemeriksaan ketat
+ada di `/readyz`: ia membalas **503** `degraded` bila `postgres` atau `redis`
 tidak `ok`. Periksa `make prod-logs` untuk detail.
 
 Dokumentasi API (Scalar): `https://api.taxi-talaud.example.com/docs`.
