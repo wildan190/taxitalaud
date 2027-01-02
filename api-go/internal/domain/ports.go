@@ -244,6 +244,7 @@ type EventType string
 
 const (
 	EventTripUpdated      EventType = "trip.updated"
+	EventTripRequested    EventType = "trip.requested"
 	EventTripOffer        EventType = "trip.offer"
 	EventTripOfferExpired EventType = "trip.offer_expired"
 	EventDriverLocation   EventType = "driver.location"

@@ -76,6 +76,9 @@ func (s *Service) Create(ctx context.Context, passengerID string, in CreateInput
 	_ = s.pub.PublishUser(ctx, passengerID, domain.Event{
 		Type: domain.EventTripUpdated, TripID: trip.ID, UserID: passengerID, Data: trip,
 	})
+	// Beri tahu seluruh driver online bahwa ada penumpang mencari, di luar
+	// tawaran langsung per driver (trip.offer) yang dikirim dispatch.
+	s.notifyDriversSearching(ctx, trip)
 	_ = s.pub.PublishAdmins(ctx, domain.Event{
 		Type: domain.EventAdminAlert, TripID: trip.ID,
 		Data: map[string]any{"event": "trip_requested", "vehicle_type": trip.VehicleType, "offered_drivers": offered},
@@ -84,6 +87,37 @@ func (s *Service) Create(ctx context.Context, passengerID string, in CreateInput
 		return trip, offered, nil
 	}
 	return trip, offered, nil
+}
+
+// passengerSearchBroadcastLimit membatasi jumlah driver yang diberi tahu saat
+// ada penumpang mencari, sebagai jaring pengaman agar push tidak membanjir.
+const passengerSearchBroadcastLimit = 500
+
+// notifyDriversSearching memberi tahu seluruh driver online dengan jenis
+// kendaraan yang sama bahwa ada penumpang sedang mencari driver. Pengiriman
+// push FCM ditangani dekorator publisher; koneksi WebSocket hanya menerima
+// peristiwa ini bila driver sedang tersambung.
+func (s *Service) notifyDriversSearching(ctx context.Context, trip *domain.Trip) {
+	vehicle := trip.VehicleType
+	drivers, _, err := s.drivers.List(ctx, domain.DriverFilter{
+		OnlineOnly:  true,
+		VehicleType: &vehicle,
+		Limit:       passengerSearchBroadcastLimit,
+	})
+	if err != nil {
+		return
+	}
+	for _, driver := range drivers {
+		if driver.UserID == "" {
+			continue
+		}
+		_ = s.pub.PublishUser(ctx, driver.UserID, domain.Event{
+			Type:   domain.EventTripRequested,
+			TripID: trip.ID,
+			UserID: driver.UserID,
+			Data:   trip,
+		})
+	}
 }
 
 // resolvePaymentMethod menentukan metode pembayaran sebuah trip. Metode kosong

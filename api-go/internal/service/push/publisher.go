@@ -103,6 +103,28 @@ func messageFor(userID string, event domain.Event) (domain.PushMessage, bool) {
 				"trip_id": offer.TripID,
 			},
 		}, true
+	case domain.EventTripRequested:
+		// Broadcast ke driver online bahwa ada penumpang sedang mencari.
+		trip := tripFromEvent(event)
+		if trip == nil {
+			return domain.PushMessage{}, false
+		}
+		passenger := trip.PassengerName
+		if strings.TrimSpace(passenger) == "" {
+			passenger = "Penumpang"
+		}
+		pickup := trip.PickupAddress
+		if strings.TrimSpace(pickup) == "" {
+			pickup = "titik jemput"
+		}
+		return domain.PushMessage{
+			Title: "Ada penumpang mencari",
+			Body:  fmt.Sprintf("%s mencari driver • %s", passenger, pickup),
+			Data: map[string]string{
+				"type":    string(domain.EventTripRequested),
+				"trip_id": trip.ID,
+			},
+		}, true
 	default:
 		return domain.PushMessage{}, false
 	}
