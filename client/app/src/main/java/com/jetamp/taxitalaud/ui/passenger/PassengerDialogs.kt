@@ -22,9 +22,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,27 +50,48 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.jetamp.taxitalaud.data.model.GeoPlace
 import com.jetamp.taxitalaud.data.model.Poi
 import com.jetamp.taxitalaud.data.model.Trip
 import com.jetamp.taxitalaud.ui.components.IconBadge
 import com.jetamp.taxitalaud.ui.theme.Orange
 import com.jetamp.taxitalaud.ui.theme.OrangeSoft
+import kotlinx.coroutines.delay
 
 // Layar pemilih lokasi ala ride-hailing: asal perjalanan ditampilkan di atas,
-// kolom pencarian besar, lalu daftar lokasi Talaud yang dapat ditekan. Tombol
-// "Peta" mengalihkan ke pemilihan titik langsung di peta.
+// kolom pencarian besar, lalu daftar lokasi. Saat pengguna mengetik, alamat
+// dicari ke server sehingga saran muncul walau lokasi tak ada di daftar POI.
 @Composable
 internal fun PoiPickerScreen(
     isDropoff: Boolean,
     originLabel: String,
     pois: List<Poi>,
-    onPick: (Poi) -> Unit,
+    onPickPoi: (Poi) -> Unit,
+    onPickPlace: (GeoPlace) -> Unit,
+    onSearch: suspend (String) -> List<GeoPlace>,
     onPickOnMap: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
-    // Filter lokasi secara lokal agar pengguna cepat menemukan titik tanpa menunggu server.
-    val filtered = remember(pois, query) {
+    var places by remember { mutableStateOf<List<GeoPlace>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+
+    // Panggil geocoding setelah jeda singkat supaya tidak menembak tiap ketikan.
+    LaunchedEffect(query) {
+        val text = query.trim()
+        if (text.length < 2) {
+            places = emptyList()
+            searching = false
+            return@LaunchedEffect
+        }
+        searching = true
+        delay(350)
+        places = onSearch(text)
+        searching = false
+    }
+
+    // Cocokkan juga dengan daftar POI lokal agar lokasi populer tetap di puncak.
+    val localMatches = remember(pois, query) {
         val text = query.trim()
         if (text.isEmpty()) {
             pois
@@ -82,6 +106,8 @@ internal fun PoiPickerScreen(
     }
     val originCaption = if (isDropoff) "Jemput" else "Titik jemput"
     val searchHint = if (isDropoff) "Mau ke mana?" else "Cari lokasi jemput"
+    val isSearching = query.isNotBlank()
+    val noResults = !searching && localMatches.isEmpty() && places.isEmpty()
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -91,142 +117,161 @@ internal fun PoiPickerScreen(
             color = MaterialTheme.colorScheme.background,
             modifier = Modifier.fillMaxSize(),
         ) {
-            Column(
+            // Seluruh isi berada dalam satu daftar gulir agar selalu dirender utuh.
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding(),
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Kembali",
-                        )
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = originCaption,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = originLabel.ifBlank { "Belum ditentukan" },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    TextButton(
-                        onClick = onPickOnMap,
-                        modifier = Modifier.testTag("btn_pick_on_map"),
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Map,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Peta", fontWeight = FontWeight.SemiBold)
+                        IconButton(onClick = onDismiss) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Kembali",
+                            )
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = originCaption,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = originLabel.ifBlank { "Belum ditentukan" },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        TextButton(
+                            onClick = onPickOnMap,
+                            modifier = Modifier.testTag("btn_pick_on_map"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Map,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Peta", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
 
-                // Kolom pencarian bergaya kapsul mengambang.
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = MaterialTheme.shapes.extraLarge,
-                    shadowElevation = 3.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(start = 16.dp, end = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                item {
+                    // Kolom pencarian bergaya kapsul mengambang.
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = MaterialTheme.shapes.extraLarge,
+                        shadowElevation = 3.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Search,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        BasicTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
-                            ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(vertical = 16.dp)
-                                .testTag("field_poi_search"),
-                            decorationBox = { inner ->
-                                if (query.isEmpty()) {
-                                    Text(
-                                        text = searchHint,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                        Row(
+                            modifier = Modifier.padding(start = 16.dp, end = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            BasicTextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(vertical = 16.dp)
+                                    .testTag("field_poi_search"),
+                                decorationBox = { inner ->
+                                    if (query.isEmpty()) {
+                                        Text(
+                                            text = searchHint,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    inner()
+                                },
+                            )
+                            if (query.isNotEmpty()) {
+                                IconButton(onClick = { query = "" }) {
+                                    Icon(Icons.Filled.Clear, contentDescription = "Hapus")
                                 }
-                                inner()
-                            },
-                        )
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Filled.Clear, contentDescription = "Hapus")
                             }
                         }
                     }
                 }
 
-                Spacer(Modifier.height(18.dp))
-                Text(
-                    text = "Lokasi populer di Talaud",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
-                Spacer(Modifier.height(4.dp))
+                item {
+                    Text(
+                        text = if (isSearching) "Hasil pencarian" else "Lokasi populer di Talaud",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp),
+                    )
+                }
 
-                if (filtered.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "Lokasi tidak ditemukan.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .navigationBarsPadding(),
-                    ) {
-                        items(filtered) { poi ->
-                            PoiRow(poi = poi, onClick = { onPick(poi) })
+                if (searching && localMatches.isEmpty() && places.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 40.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(28.dp))
                         }
                     }
                 }
+
+                items(localMatches) { poi ->
+                    PoiRow(poi = poi, onClick = { onPickPoi(poi) })
+                }
+
+                items(places) { place ->
+                    PlaceRow(place = place, onClick = { onPickPlace(place) })
+                }
+
+                if (noResults) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 40.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (isSearching) "Lokasi tidak ditemukan." else "Daftar lokasi belum tersedia.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                item { Spacer(Modifier.navigationBarsPadding().height(16.dp)) }
             }
         }
     }
 }
 
-// Satu baris pilihan lokasi: lencana ikon, nama tempat, dan keterangan singkat.
+// Satu baris pilihan lokasi (POI): lencana ikon, nama tempat, keterangan singkat.
 @Composable
 private fun PoiRow(poi: Poi, onClick: () -> Unit) {
     Row(
@@ -260,6 +305,41 @@ private fun PoiRow(poi: Poi, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+// Satu baris hasil pencarian alamat dari server (geocoding).
+@Composable
+private fun PlaceRow(place: GeoPlace, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconBadge(
+            icon = Icons.Filled.Place,
+            tint = Orange,
+            container = OrangeSoft,
+            size = 40.dp,
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = place.displayName.ifBlank { "Lokasi" },
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "${place.lat}, ${place.lng}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

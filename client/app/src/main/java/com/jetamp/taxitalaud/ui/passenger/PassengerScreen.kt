@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jetamp.taxitalaud.data.local.Session
+import com.jetamp.taxitalaud.data.model.GeoPoint
 import com.jetamp.taxitalaud.ui.components.MessageBanner
 import com.jetamp.taxitalaud.ui.components.ScreenHeader
 import com.jetamp.taxitalaud.ui.components.SectionCard
@@ -185,10 +186,20 @@ fun PassengerScreen(
             isDropoff = isDropoff,
             originLabel = if (isDropoff) state.pickupLabel else state.dropoffLabel,
             pois = state.pois,
-            onPick = { poi ->
+            onPickPoi = { poi ->
                 if (target == PickerTarget.PICKUP) viewModel.selectPickup(poi) else viewModel.selectDropoff(poi)
                 pickerTarget = null
             },
+            onPickPlace = { place ->
+                val point = GeoPoint(place.lat, place.lng)
+                if (target == PickerTarget.PICKUP) {
+                    viewModel.setPickup(point, place.displayName)
+                } else {
+                    viewModel.setDropoff(point, place.displayName)
+                }
+                pickerTarget = null
+            },
+            onSearch = viewModel::searchAddress,
             onPickOnMap = {
                 mapTarget = target
                 pickerTarget = null

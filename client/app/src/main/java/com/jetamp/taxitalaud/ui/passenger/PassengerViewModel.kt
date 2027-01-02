@@ -69,20 +69,21 @@ class PassengerViewModel(
     fun refresh() {
         viewModelScope.launch {
             uiState.update { it.copy(loading = true, error = null) }
+            // POI dimuat sendiri agar kegagalan sumber lain (pengumuman/riwayat)
+            // tidak ikut mengosongkan daftar lokasi di layar pemilihan titik.
+            runCatching { repo.pois() }.onSuccess { pois ->
+                uiState.update { it.copy(pois = pois.items, islands = pois.islands) }
+            }
             runCatching {
                 val geofence = repo.geofence()
-                val pois = repo.pois()
                 val announcements = repo.announcements()
                 val history = repo.history()
-                Triple(geofence, pois, announcements) to history
-            }.onSuccess { (region, history) ->
-                val (geofence, pois, announcements) = region
+                Triple(geofence, announcements, history)
+            }.onSuccess { (geofence, announcements, history) ->
                 uiState.update {
                     it.copy(
                         loading = false,
                         geofence = geofence,
-                        pois = pois.items,
-                        islands = pois.islands,
                         announcements = announcements.items,
                         history = history.items,
                         pendingRating = it.pendingRating ?: firstUnrated(history.items, dismissedRatings),
