@@ -9,6 +9,9 @@ name: Release Android (per ABI)
 #                             GitHub Release tag tersebut.
 #   - manual (workflow_dispatch) -> hanya artefak (tanpa Release).
 #
+# Versi aplikasi (versionName/versionCode) diturunkan dari nama tag sehingga
+# selalu selaras: tag `v1.4.0` -> versionName "1.4.0", versionCode 10400.
+#
 # Secret yang dibutuhkan (Settings -> Secrets and variables -> Actions):
 #   - ANDROID_KEYSTORE_BASE64    : isi berkas keystore `.jks` yang di-base64
 #   - ANDROID_KEYSTORE_PASSWORD  : password keystore
@@ -67,12 +70,28 @@ jobs:
             echo "::warning::Secret ANDROID_KEYSTORE_BASE64 belum diisi — APK rilis dibangun TANPA tanda tangan."
           fi
 
+      # Versi aplikasi diambil dari nama tag (mis. `v1.4.0` -> 1.4.0 / 10400)
+      # lalu dioper ke Gradle lewat -PappVersionName / -PappVersionCode.
+      - name: Tentukan versi aplikasi dari tag
+        id: appversion
+        run: |
+          if [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "name=${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}" >> "$GITHUB_OUTPUT"
+            echo "code=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=1.0" >> "$GITHUB_OUTPUT"
+            echo "code=1" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build APK rilis per ABI
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease --console=plain
+        run: |
+          ./gradlew :app:assembleRelease --console=plain \
+            -PappVersionName=${{ steps.appversion.outputs.name }} \
+            -PappVersionCode=${{ steps.appversion.outputs.code }}
 
       - name: Daftar APK hasil build
         run: ls -lh app/build/outputs/apk/release/*.apk
@@ -95,6 +114,7 @@ jobs:
         run: |
           {
             echo "### APK rilis per ABI"
+            echo "Versi: **${{ steps.appversion.outputs.name }}** (versionCode ${{ steps.appversion.outputs.code }})"
             echo "Ditandatangani: **${{ steps.keystore.outputs.signed }}**"
             echo '```'
             ls -lh app/build/outputs/apk/release/*.apk
