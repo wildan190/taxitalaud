@@ -37,6 +37,14 @@ data class AuthSession(
 data class LoginRequest(val login: String, val password: String, val role: String? = null)
 
 @Serializable
+data class RegisterRequest(
+    @SerialName("full_name") val fullName: String,
+    val email: String,
+    val phone: String,
+    val password: String,
+)
+
+@Serializable
 data class OtpRequestBody(val phone: String)
 
 @Serializable

@@ -58,6 +58,9 @@ fun LoginScreen(viewModel: AuthViewModel) {
     var password by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
+    var fullName by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
 
     Box(
         modifier = Modifier
@@ -67,7 +70,11 @@ fun LoginScreen(viewModel: AuthViewModel) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding(),
+                .statusBarsPadding()
+                // imePadding diletakkan di kontainer luar (bukan di dalam kolom
+                // yang scroll) supaya area kartu benar-benar menyusut saat
+                // keyboard muncul, sehingga field isian tidak tertutup.
+                .imePadding(),
         ) {
             LoginHero()
 
@@ -82,15 +89,20 @@ fun LoginScreen(viewModel: AuthViewModel) {
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        // Naikkan konten agar field login/OTP tidak tertutup keyboard.
-                        .imePadding()
                         .padding(horizontal = 24.dp, vertical = 24.dp)
                         .navigationBarsPadding(),
                 ) {
-                    Text("Masuk ke akun", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        text = if (mode == 2) "Buat akun baru" else "Masuk ke akun",
+                        style = MaterialTheme.typography.titleLarge,
+                    )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Pesan taksi & ojek di Kepulauan Talaud. Pilih cara masuk yang Anda inginkan.",
+                        text = if (mode == 2) {
+                            "Daftar dengan nama, email, dan nomor telepon Anda."
+                        } else {
+                            "Pesan taksi & ojek di Kepulauan Talaud. Pilih cara masuk yang Anda inginkan."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -113,6 +125,14 @@ fun LoginScreen(viewModel: AuthViewModel) {
                             },
                             text = { Text("OTP Telepon") },
                         )
+                        Tab(
+                            selected = mode == 2,
+                            onClick = {
+                                mode = 2
+                                viewModel.dismissMessages()
+                            },
+                            text = { Text("Daftar") },
+                        )
                     }
                     Spacer(Modifier.height(20.dp))
 
@@ -125,8 +145,8 @@ fun LoginScreen(viewModel: AuthViewModel) {
                         Spacer(Modifier.height(12.dp))
                     }
 
-                    if (mode == 0) {
-                        PasswordLoginForm(
+                    when (mode) {
+                        0 -> PasswordLoginForm(
                             login = login,
                             password = password,
                             loading = state.loading,
@@ -134,8 +154,7 @@ fun LoginScreen(viewModel: AuthViewModel) {
                             onPasswordChange = { password = it },
                             onSubmit = { viewModel.login(login, password) },
                         )
-                    } else {
-                        OtpLoginForm(
+                        1 -> OtpLoginForm(
                             phone = phone,
                             code = code,
                             otpPhone = state.otpPhone,
@@ -145,6 +164,22 @@ fun LoginScreen(viewModel: AuthViewModel) {
                             onRequest = { viewModel.requestOtp(phone) },
                             onVerify = { viewModel.verifyOtp(code) },
                             onCancel = { viewModel.cancelOtp() },
+                        )
+                        else -> RegisterForm(
+                            fullName = fullName,
+                            email = email,
+                            phone = phone,
+                            password = password,
+                            confirmPassword = confirmPassword,
+                            loading = state.loading,
+                            onFullNameChange = { fullName = it },
+                            onEmailChange = { email = it },
+                            onPhoneChange = { phone = it },
+                            onPasswordChange = { password = it },
+                            onConfirmPasswordChange = { confirmPassword = it },
+                            onSubmit = {
+                                viewModel.register(fullName, email, phone, password, confirmPassword)
+                            },
                         )
                     }
                     Spacer(Modifier.height(16.dp))
@@ -289,6 +324,83 @@ private fun OtpLoginForm(
             ) {
                 Text("Ganti nomor")
             }
+        }
+    }
+}
+
+// Formulir pendaftaran akun penumpang baru: nama, email, nomor telepon, dan
+// kata sandi (dengan konfirmasi). Server langsung menerbitkan sesi setelah sukses.
+@Composable
+private fun RegisterForm(
+    fullName: String,
+    email: String,
+    phone: String,
+    password: String,
+    confirmPassword: String,
+    loading: Boolean,
+    onFullNameChange: (String) -> Unit,
+    onEmailChange: (String) -> Unit,
+    onPhoneChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onConfirmPasswordChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(
+            value = fullName,
+            onValueChange = onFullNameChange,
+            label = { Text("Nama lengkap") },
+            singleLine = true,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = email,
+            onValueChange = onEmailChange,
+            label = { Text("Email") },
+            singleLine = true,
+            shape = MaterialTheme.shapes.medium,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = phone,
+            onValueChange = onPhoneChange,
+            label = { Text("Nomor telepon (mis. +62812xxxxxxx)") },
+            singleLine = true,
+            shape = MaterialTheme.shapes.medium,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = password,
+            onValueChange = onPasswordChange,
+            label = { Text("Kata sandi (minimal 8 karakter)") },
+            singleLine = true,
+            shape = MaterialTheme.shapes.medium,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = confirmPassword,
+            onValueChange = onConfirmPasswordChange,
+            label = { Text("Konfirmasi kata sandi") },
+            singleLine = true,
+            shape = MaterialTheme.shapes.medium,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(
+            onClick = onSubmit,
+            enabled = !loading,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+        ) {
+            Text(if (loading) "Mendaftar…" else "Daftar", fontWeight = FontWeight.SemiBold)
         }
     }
 }

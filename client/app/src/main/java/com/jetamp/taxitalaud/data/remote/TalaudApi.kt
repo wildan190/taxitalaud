@@ -25,6 +25,7 @@ import com.jetamp.taxitalaud.data.model.PoiPage
 import com.jetamp.taxitalaud.data.model.RatingBody
 import com.jetamp.taxitalaud.data.model.RatingResponse
 import com.jetamp.taxitalaud.data.model.RefreshBody
+import com.jetamp.taxitalaud.data.model.RegisterRequest
 import com.jetamp.taxitalaud.data.model.RouteResponse
 import com.jetamp.taxitalaud.data.model.SwitchRoleBody
 import com.jetamp.taxitalaud.data.model.TripPage
@@ -43,6 +44,9 @@ interface TalaudApi {
     // --- Auth ---
     @POST("api/v1/auth/login")
     suspend fun login(@Body body: LoginRequest): AuthSession
+
+    @POST("api/v1/auth/register")
+    suspend fun register(@Body body: RegisterRequest): AuthSession
 
     @POST("api/v1/auth/otp/request")
     suspend fun otpRequest(@Body body: OtpRequestBody): OtpRequestResponse

@@ -99,6 +99,7 @@ func New(deps Deps) http.Handler {
 		authLimit := middleware.RateLimit(deps.RateLimiter, "auth", cfg.AuthRateLimitPerMinute, time.Minute, middleware.RateLimitByIP)
 
 		r.With(authLimit).Post("/auth/login", s.login)
+		r.With(authLimit).Post("/auth/register", s.register)
 		r.With(authLimit).Post("/auth/refresh", s.refresh)
 		r.With(middleware.RateLimit(deps.RateLimiter, "otp", 10, time.Minute, middleware.RateLimitByIP)).
 			Post("/auth/otp/request", s.requestOTP)

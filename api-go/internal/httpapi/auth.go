@@ -33,6 +33,28 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, r, http.StatusOK, toAuthSession(session, s.deps.Config.AccessTokenTTL))
 }
 
+type registerRequest struct {
+	FullName string `json:"full_name"`
+	Email    string `json:"email"`
+	Phone    string `json:"phone"`
+	Password string `json:"password"`
+}
+
+// register membuat akun penumpang baru lalu langsung menerbitkan sesi.
+func (s *server) register(w http.ResponseWriter, r *http.Request) {
+	var req registerRequest
+	if err := httpx.Decode(r, &req); err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	session, err := s.deps.Auth.Register(r.Context(), req.FullName, req.Email, req.Phone, req.Password)
+	if err != nil {
+		httpx.Error(w, r, err)
+		return
+	}
+	httpx.JSON(w, r, http.StatusCreated, toAuthSession(session, s.deps.Config.AccessTokenTTL))
+}
+
 type otpRequestBody struct {
 	Phone string `json:"phone"`
 }

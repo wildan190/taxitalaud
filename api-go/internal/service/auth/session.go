@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/jetamp/taxi-talaud/api-go/internal/domain"
@@ -39,6 +40,56 @@ func (s *Service) Login(ctx context.Context, login, password string, requested *
 			return Session{}, err
 		}
 		user.ActiveRole = activeRole
+	}
+	return s.issue(ctx, *user)
+}
+
+// Register membuat akun penumpang baru berbasis email/telepon + kata sandi,
+// lalu langsung menerbitkan sesi agar pengguna tidak perlu login ulang.
+func (s *Service) Register(ctx context.Context, fullName, email, phone, password string) (Session, error) {
+	fullName = strings.TrimSpace(fullName)
+	email = strings.TrimSpace(email)
+	phone = strings.TrimSpace(phone)
+
+	if fullName == "" {
+		return Session{}, domain.ErrValidation("nama lengkap wajib diisi")
+	}
+	if email == "" && phone == "" {
+		return Session{}, domain.ErrValidation("email atau nomor telepon wajib diisi")
+	}
+	if len(password) < 8 {
+		return Session{}, domain.ErrValidation("kata sandi minimal 8 karakter")
+	}
+
+	// Tolak bila email/telepon sudah dipakai akun lain.
+	for _, identity := range []string{email, phone} {
+		if identity == "" {
+			continue
+		}
+		if _, err := s.users.ByLogin(ctx, identity); err == nil {
+			return Session{}, domain.ErrConflict(domain.CodeConflict, "email atau nomor telepon sudah terdaftar")
+		} else if domain.AsAPIError(err).Code != domain.CodeNotFound {
+			return Session{}, err
+		}
+	}
+
+	hash, err := s.HashPassword(password)
+	if err != nil {
+		return Session{}, err
+	}
+
+	user := &domain.User{
+		ID:           uuid.NewString(),
+		Email:        email,
+		Phone:        phone,
+		PasswordHash: hash,
+		FullName:     fullName,
+		Roles:        []domain.Role{domain.RolePassenger},
+		ActiveRole:   domain.RolePassenger,
+		Status:       domain.UserStatusActive,
+	}
+	if err := s.users.Create(ctx, user); err != nil {
+		return Session{}, err
 	}
 	return s.issue(ctx, *user)
 }

@@ -48,6 +48,34 @@ class AuthViewModel(
         }
     }
 
+    // Mendaftarkan akun penumpang baru; server langsung menerbitkan sesi.
+    fun register(
+        fullName: String,
+        email: String,
+        phone: String,
+        password: String,
+        confirmPassword: String,
+    ) {
+        if (fullName.isBlank() || email.isBlank() || phone.isBlank()) {
+            _state.update { it.copy(error = "Nama, email, dan nomor telepon wajib diisi.") }
+            return
+        }
+        if (password.length < 8) {
+            _state.update { it.copy(error = "Kata sandi minimal 8 karakter.") }
+            return
+        }
+        if (password != confirmPassword) {
+            _state.update { it.copy(error = "Konfirmasi kata sandi tidak cocok.") }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null, info = null) }
+            runCatching { repo.register(fullName, email, phone, password) }
+                .onSuccess { applySession(it) }
+                .onFailure { fail(it) }
+        }
+    }
+
     fun requestOtp(phone: String) {
         if (phone.isBlank()) {
             _state.update { it.copy(error = "Nomor telepon wajib diisi.") }
