@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.jetamp.taxitalaud.data.local.TokenStore
 import com.jetamp.taxitalaud.data.local.toSession
 import com.jetamp.taxitalaud.data.model.AuthSession
+import com.jetamp.taxitalaud.data.model.RegisterDriverRequest
 import com.jetamp.taxitalaud.data.repo.TalaudRepository
 import com.jetamp.taxitalaud.di.AppGraph
 import com.jetamp.taxitalaud.realtime.RealtimeClient
@@ -21,6 +22,21 @@ data class AuthUiState(
     val info: String? = null,
     // Bila terisi, UI menampilkan langkah verifikasi OTP untuk nomor ini.
     val otpPhone: String? = null,
+)
+
+// Isian formulir pendaftaran akun (penumpang atau driver).
+data class RegisterInput(
+    val fullName: String,
+    val email: String,
+    val phone: String,
+    val password: String,
+    val confirmPassword: String,
+    val asDriver: Boolean = false,
+    val licenseNumber: String = "",
+    val vehicleType: String = "TAXI",
+    val vehiclePlate: String = "",
+    val vehicleBrand: String = "",
+    val vehicleColor: String = "",
 )
 
 // Menangani login password, login OTP, pergantian peran, dan logout.
@@ -48,29 +64,49 @@ class AuthViewModel(
         }
     }
 
-    // Mendaftarkan akun penumpang baru; server langsung menerbitkan sesi.
-    fun register(
-        fullName: String,
-        email: String,
-        phone: String,
-        password: String,
-        confirmPassword: String,
-    ) {
-        if (fullName.isBlank() || email.isBlank() || phone.isBlank()) {
+    // Mendaftarkan akun baru (penumpang atau driver); server langsung menerbitkan sesi.
+    fun register(input: RegisterInput) {
+        if (input.fullName.isBlank() || input.email.isBlank() || input.phone.isBlank()) {
             _state.update { it.copy(error = "Nama, email, dan nomor telepon wajib diisi.") }
             return
         }
-        if (password.length < 8) {
+        if (input.password.length < 8) {
             _state.update { it.copy(error = "Kata sandi minimal 8 karakter.") }
             return
         }
-        if (password != confirmPassword) {
+        if (input.password != input.confirmPassword) {
             _state.update { it.copy(error = "Konfirmasi kata sandi tidak cocok.") }
             return
         }
+        if (input.asDriver && (input.licenseNumber.isBlank() || input.vehiclePlate.isBlank())) {
+            _state.update {
+                it.copy(error = "Nomor SIM dan plat kendaraan wajib diisi untuk pendaftaran driver.")
+            }
+            return
+        }
+        val driver = if (input.asDriver) {
+            RegisterDriverRequest(
+                licenseNumber = input.licenseNumber.trim(),
+                vehicleType = input.vehicleType,
+                vehiclePlate = input.vehiclePlate.trim(),
+                vehicleBrand = input.vehicleBrand.trim(),
+                vehicleColor = input.vehicleColor.trim(),
+            )
+        } else {
+            null
+        }
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null, info = null) }
-            runCatching { repo.register(fullName, email, phone, password) }
+            runCatching {
+                repo.register(
+                    fullName = input.fullName,
+                    email = input.email,
+                    phone = input.phone,
+                    password = input.password,
+                    role = if (input.asDriver) "DRIVER" else "PASSENGER",
+                    driver = driver,
+                )
+            }
                 .onSuccess { applySession(it) }
                 .onFailure { fail(it) }
         }

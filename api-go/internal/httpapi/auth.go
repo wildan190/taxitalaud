@@ -2,10 +2,12 @@ package httpapi
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jetamp/taxi-talaud/api-go/internal/domain"
 	"github.com/jetamp/taxi-talaud/api-go/internal/platform/httpx"
+	"github.com/jetamp/taxi-talaud/api-go/internal/service/auth"
 )
 
 type loginRequest struct {
@@ -38,16 +40,55 @@ type registerRequest struct {
 	Email    string `json:"email"`
 	Phone    string `json:"phone"`
 	Password string `json:"password"`
+	// Role opsional: PASSENGER (bawaan) atau DRIVER.
+	Role   string `json:"role"`
+	Driver *struct {
+		LicenseNumber string `json:"license_number"`
+		VehicleType   string `json:"vehicle_type"`
+		VehiclePlate  string `json:"vehicle_plate"`
+		VehicleBrand  string `json:"vehicle_brand"`
+		VehicleColor  string `json:"vehicle_color"`
+	} `json:"driver"`
 }
 
-// register membuat akun penumpang baru lalu langsung menerbitkan sesi.
+// register membuat akun baru (penumpang atau driver) lalu menerbitkan sesi.
 func (s *server) register(w http.ResponseWriter, r *http.Request) {
 	var req registerRequest
 	if err := httpx.Decode(r, &req); err != nil {
 		httpx.Error(w, r, err)
 		return
 	}
-	session, err := s.deps.Auth.Register(r.Context(), req.FullName, req.Email, req.Phone, req.Password)
+
+	input := auth.RegisterInput{
+		FullName: req.FullName,
+		Email:    req.Email,
+		Phone:    req.Phone,
+		Password: req.Password,
+	}
+	if strings.TrimSpace(req.Role) != "" {
+		role, err := domain.ParseRole(req.Role)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		input.Role = role
+	}
+	if req.Driver != nil {
+		vehicle, err := domain.ParseVehicleType(req.Driver.VehicleType)
+		if err != nil {
+			httpx.Error(w, r, err)
+			return
+		}
+		input.Driver = &auth.RegisterDriverInput{
+			LicenseNumber: req.Driver.LicenseNumber,
+			VehicleType:   vehicle,
+			VehiclePlate:  req.Driver.VehiclePlate,
+			VehicleBrand:  req.Driver.VehicleBrand,
+			VehicleColor:  req.Driver.VehicleColor,
+		}
+	}
+
+	session, err := s.deps.Auth.Register(r.Context(), input)
 	if err != nil {
 		httpx.Error(w, r, err)
 		return

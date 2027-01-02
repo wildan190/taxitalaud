@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -61,6 +63,12 @@ fun LoginScreen(viewModel: AuthViewModel) {
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
+    var asDriver by remember { mutableStateOf(false) }
+    var licenseNumber by remember { mutableStateOf("") }
+    var vehicleType by remember { mutableStateOf("TAXI") }
+    var vehiclePlate by remember { mutableStateOf("") }
+    var vehicleBrand by remember { mutableStateOf("") }
+    var vehicleColor by remember { mutableStateOf("") }
 
     Box(
         modifier = Modifier
@@ -171,14 +179,40 @@ fun LoginScreen(viewModel: AuthViewModel) {
                             phone = phone,
                             password = password,
                             confirmPassword = confirmPassword,
+                            asDriver = asDriver,
+                            licenseNumber = licenseNumber,
+                            vehicleType = vehicleType,
+                            vehiclePlate = vehiclePlate,
+                            vehicleBrand = vehicleBrand,
+                            vehicleColor = vehicleColor,
                             loading = state.loading,
                             onFullNameChange = { fullName = it },
                             onEmailChange = { email = it },
                             onPhoneChange = { phone = it },
                             onPasswordChange = { password = it },
                             onConfirmPasswordChange = { confirmPassword = it },
+                            onRoleChange = { asDriver = it },
+                            onLicenseNumberChange = { licenseNumber = it },
+                            onVehicleTypeChange = { vehicleType = it },
+                            onVehiclePlateChange = { vehiclePlate = it },
+                            onVehicleBrandChange = { vehicleBrand = it },
+                            onVehicleColorChange = { vehicleColor = it },
                             onSubmit = {
-                                viewModel.register(fullName, email, phone, password, confirmPassword)
+                                viewModel.register(
+                                    RegisterInput(
+                                        fullName = fullName,
+                                        email = email,
+                                        phone = phone,
+                                        password = password,
+                                        confirmPassword = confirmPassword,
+                                        asDriver = asDriver,
+                                        licenseNumber = licenseNumber,
+                                        vehicleType = vehicleType,
+                                        vehiclePlate = vehiclePlate,
+                                        vehicleBrand = vehicleBrand,
+                                        vehicleColor = vehicleColor,
+                                    ),
+                                )
                             },
                         )
                     }
@@ -328,8 +362,8 @@ private fun OtpLoginForm(
     }
 }
 
-// Formulir pendaftaran akun penumpang baru: nama, email, nomor telepon, dan
-// kata sandi (dengan konfirmasi). Server langsung menerbitkan sesi setelah sukses.
+// Formulir pendaftaran akun: pilih peran Penumpang/Driver, isi data akun, dan
+// (bila Driver) data kendaraan. Server langsung menerbitkan sesi setelah sukses.
 @Composable
 private fun RegisterForm(
     fullName: String,
@@ -337,15 +371,44 @@ private fun RegisterForm(
     phone: String,
     password: String,
     confirmPassword: String,
+    asDriver: Boolean,
+    licenseNumber: String,
+    vehicleType: String,
+    vehiclePlate: String,
+    vehicleBrand: String,
+    vehicleColor: String,
     loading: Boolean,
     onFullNameChange: (String) -> Unit,
     onEmailChange: (String) -> Unit,
     onPhoneChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onConfirmPasswordChange: (String) -> Unit,
+    onRoleChange: (Boolean) -> Unit,
+    onLicenseNumberChange: (String) -> Unit,
+    onVehicleTypeChange: (String) -> Unit,
+    onVehiclePlateChange: (String) -> Unit,
+    onVehicleBrandChange: (String) -> Unit,
+    onVehicleColorChange: (String) -> Unit,
     onSubmit: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = "Daftar sebagai",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = !asDriver,
+                onClick = { onRoleChange(false) },
+                label = { Text("Penumpang") },
+            )
+            FilterChip(
+                selected = asDriver,
+                onClick = { onRoleChange(true) },
+                label = { Text("Driver") },
+            )
+        }
         OutlinedTextField(
             value = fullName,
             onValueChange = onFullNameChange,
@@ -392,6 +455,62 @@ private fun RegisterForm(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
         )
+        if (asDriver) {
+            Text(
+                text = "Data kendaraan",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = vehicleType == "TAXI",
+                    onClick = { onVehicleTypeChange("TAXI") },
+                    label = { Text("Taksi") },
+                )
+                FilterChip(
+                    selected = vehicleType == "OJEK",
+                    onClick = { onVehicleTypeChange("OJEK") },
+                    label = { Text("Ojek") },
+                )
+            }
+            OutlinedTextField(
+                value = licenseNumber,
+                onValueChange = onLicenseNumberChange,
+                label = { Text("Nomor SIM") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = vehiclePlate,
+                onValueChange = onVehiclePlateChange,
+                label = { Text("Plat kendaraan (mis. DB 1234 XX)") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = vehicleBrand,
+                onValueChange = onVehicleBrandChange,
+                label = { Text("Merek kendaraan (opsional)") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = vehicleColor,
+                onValueChange = onVehicleColorChange,
+                label = { Text("Warna kendaraan (opsional)") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = "Akun driver akan berstatus menunggu verifikasi admin sebelum bisa menerima order.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Button(
             onClick = onSubmit,
             enabled = !loading,

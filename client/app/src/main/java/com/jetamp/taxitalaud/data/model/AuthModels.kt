@@ -37,11 +37,22 @@ data class AuthSession(
 data class LoginRequest(val login: String, val password: String, val role: String? = null)
 
 @Serializable
+data class RegisterDriverRequest(
+    @SerialName("license_number") val licenseNumber: String,
+    @SerialName("vehicle_type") val vehicleType: String,
+    @SerialName("vehicle_plate") val vehiclePlate: String,
+    @SerialName("vehicle_brand") val vehicleBrand: String,
+    @SerialName("vehicle_color") val vehicleColor: String,
+)
+
+@Serializable
 data class RegisterRequest(
     @SerialName("full_name") val fullName: String,
     val email: String,
     val phone: String,
     val password: String,
+    val role: String = "PASSENGER",
+    val driver: RegisterDriverRequest? = null,
 )
 
 @Serializable

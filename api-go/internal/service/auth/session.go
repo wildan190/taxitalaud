@@ -44,12 +44,21 @@ func (s *Service) Login(ctx context.Context, login, password string, requested *
 	return s.issue(ctx, *user)
 }
 
-// Register membuat akun penumpang baru berbasis email/telepon + kata sandi,
-// lalu langsung menerbitkan sesi agar pengguna tidak perlu login ulang.
-func (s *Service) Register(ctx context.Context, fullName, email, phone, password string) (Session, error) {
-	fullName = strings.TrimSpace(fullName)
-	email = strings.TrimSpace(email)
-	phone = strings.TrimSpace(phone)
+// Register membuat akun baru berbasis email/telepon + kata sandi, lalu langsung
+// menerbitkan sesi. Bila Role = DRIVER, profil kendaraan dibuat berstatus PENDING
+// agar diverifikasi admin sebelum dapat menerima order.
+func (s *Service) Register(ctx context.Context, in RegisterInput) (Session, error) {
+	fullName := strings.TrimSpace(in.FullName)
+	email := strings.TrimSpace(in.Email)
+	phone := strings.TrimSpace(in.Phone)
+
+	role := in.Role
+	if role == "" {
+		role = domain.RolePassenger
+	}
+	if role != domain.RolePassenger && role != domain.RoleDriver {
+		return Session{}, domain.ErrValidation("peran pendaftaran harus PASSENGER atau DRIVER")
+	}
 
 	if fullName == "" {
 		return Session{}, domain.ErrValidation("nama lengkap wajib diisi")
@@ -57,8 +66,32 @@ func (s *Service) Register(ctx context.Context, fullName, email, phone, password
 	if email == "" && phone == "" {
 		return Session{}, domain.ErrValidation("email atau nomor telepon wajib diisi")
 	}
-	if len(password) < 8 {
+	if len(in.Password) < 8 {
 		return Session{}, domain.ErrValidation("kata sandi minimal 8 karakter")
+	}
+
+	// Validasi data kendaraan untuk pendaftaran driver.
+	var driver *domain.Driver
+	if role == domain.RoleDriver {
+		if in.Driver == nil {
+			return Session{}, domain.ErrValidation("data kendaraan wajib diisi untuk pendaftaran driver")
+		}
+		if !in.Driver.VehicleType.Valid() {
+			return Session{}, domain.ErrValidation("jenis kendaraan harus TAXI atau OJEK")
+		}
+		if strings.TrimSpace(in.Driver.LicenseNumber) == "" || strings.TrimSpace(in.Driver.VehiclePlate) == "" {
+			return Session{}, domain.ErrValidation("nomor SIM dan plat kendaraan wajib diisi")
+		}
+		driver = &domain.Driver{
+			FullName:      fullName,
+			Phone:         phone,
+			LicenseNumber: strings.TrimSpace(in.Driver.LicenseNumber),
+			VehicleType:   in.Driver.VehicleType,
+			VehiclePlate:  strings.TrimSpace(in.Driver.VehiclePlate),
+			VehicleBrand:  strings.TrimSpace(in.Driver.VehicleBrand),
+			VehicleColor:  strings.TrimSpace(in.Driver.VehicleColor),
+			Status:        domain.DriverStatusPending,
+		}
 	}
 
 	// Tolak bila email/telepon sudah dipakai akun lain.
@@ -73,23 +106,35 @@ func (s *Service) Register(ctx context.Context, fullName, email, phone, password
 		}
 	}
 
-	hash, err := s.HashPassword(password)
+	hash, err := s.HashPassword(in.Password)
 	if err != nil {
 		return Session{}, err
 	}
 
+	roles := []domain.Role{domain.RolePassenger}
+	if role == domain.RoleDriver {
+		roles = append(roles, domain.RoleDriver)
+	}
 	user := &domain.User{
 		ID:           uuid.NewString(),
 		Email:        email,
 		Phone:        phone,
 		PasswordHash: hash,
 		FullName:     fullName,
-		Roles:        []domain.Role{domain.RolePassenger},
-		ActiveRole:   domain.RolePassenger,
-		Status:       domain.UserStatusActive,
+		Roles:        roles,
+		// Peran aktif tetap penumpang sampai driver disetujui admin.
+		ActiveRole: domain.RolePassenger,
+		Status:     domain.UserStatusActive,
 	}
 	if err := s.users.Create(ctx, user); err != nil {
 		return Session{}, err
+	}
+
+	if driver != nil {
+		driver.UserID = user.ID
+		if err := s.drivers.Upsert(ctx, driver); err != nil {
+			return Session{}, err
+		}
 	}
 	return s.issue(ctx, *user)
 }

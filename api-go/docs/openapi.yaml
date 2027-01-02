@@ -98,8 +98,11 @@ paths:
   /api/v1/auth/register:
     post:
       tags: [Auth]
-      summary: Daftar akun penumpang baru (email/telepon + kata sandi)
-      description: Membuat akun penumpang baru lalu langsung menerbitkan sesi (auto-login).
+      summary: Daftar akun baru (penumpang atau driver)
+      description: >-
+        Membuat akun baru lalu langsung menerbitkan sesi (auto-login). Bila role = DRIVER,
+        profil kendaraan dibuat berstatus PENDING dan harus diverifikasi admin sebelum
+        driver dapat menerima order.
       security: []
       requestBody:
         required: true
@@ -1396,6 +1399,23 @@ components:
           format: password
           minLength: 8
           description: Minimal 8 karakter.
+        role:
+          allOf:
+            - $ref: '#/components/schemas/Role'
+          description: Peran pendaftaran. Hanya PASSENGER (bawaan) atau DRIVER.
+        driver:
+          $ref: '#/components/schemas/RegisterDriverInput'
+          description: Wajib bila role = DRIVER.
+
+    RegisterDriverInput:
+      type: object
+      required: [license_number, vehicle_type, vehicle_plate]
+      properties:
+        license_number: { type: string, example: '1234-5678-9012' }
+        vehicle_type: { $ref: '#/components/schemas/VehicleType' }
+        vehicle_plate: { type: string, example: 'DB 1234 XX' }
+        vehicle_brand: { type: string, example: Toyota }
+        vehicle_color: { type: string, example: Hitam }
 
     MeResponse:
       type: object

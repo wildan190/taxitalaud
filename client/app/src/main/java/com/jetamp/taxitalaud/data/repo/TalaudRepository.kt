@@ -25,6 +25,7 @@ import com.jetamp.taxitalaud.data.model.PoiPage
 import com.jetamp.taxitalaud.data.model.RatingBody
 import com.jetamp.taxitalaud.data.model.RatingResponse
 import com.jetamp.taxitalaud.data.model.RefreshBody
+import com.jetamp.taxitalaud.data.model.RegisterDriverRequest
 import com.jetamp.taxitalaud.data.model.RegisterRequest
 import com.jetamp.taxitalaud.data.model.RouteResponse
 import com.jetamp.taxitalaud.data.model.SwitchRoleBody
@@ -62,8 +63,16 @@ class TalaudRepository(
     suspend fun login(login: String, password: String, role: String? = null): AuthSession =
         call { api.login(LoginRequest(login.trim(), password, role)) }
 
-    suspend fun register(fullName: String, email: String, phone: String, password: String): AuthSession =
-        call { api.register(RegisterRequest(fullName.trim(), email.trim(), phone.trim(), password)) }
+    suspend fun register(
+        fullName: String,
+        email: String,
+        phone: String,
+        password: String,
+        role: String = "PASSENGER",
+        driver: RegisterDriverRequest? = null,
+    ): AuthSession = call {
+        api.register(RegisterRequest(fullName.trim(), email.trim(), phone.trim(), password, role, driver))
+    }
 
     suspend fun otpRequest(phone: String): OtpRequestResponse =
         call { api.otpRequest(OtpRequestBody(phone.trim())) }

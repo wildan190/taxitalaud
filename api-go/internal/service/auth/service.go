@@ -41,6 +41,26 @@ type OTPRequest struct {
 	DevCode   string
 }
 
+// RegisterDriverInput adalah data kendaraan saat pengguna mendaftar sebagai driver.
+type RegisterDriverInput struct {
+	LicenseNumber string
+	VehicleType   domain.VehicleType
+	VehiclePlate  string
+	VehicleBrand  string
+	VehicleColor  string
+}
+
+// RegisterInput adalah payload pendaftaran akun dari aplikasi client.
+// Role kosong dianggap PASSENGER.
+type RegisterInput struct {
+	FullName string
+	Email    string
+	Phone    string
+	Password string
+	Role     domain.Role
+	Driver   *RegisterDriverInput
+}
+
 // Service menangani seluruh alur autentikasi.
 type Service struct {
 	users   domain.UserRepository
