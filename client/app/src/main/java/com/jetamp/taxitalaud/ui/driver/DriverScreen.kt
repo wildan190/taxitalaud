@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.LocalTaxi
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,12 @@ fun DriverScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val approved = state.driver?.status == "APPROVED"
     var navigationOpen by remember { mutableStateOf(false) }
+
+    // Bersihkan state saat identitas pengguna berubah (mis. logout lalu masuk
+    // dengan akun lain) agar order milik akun sebelumnya tidak ikut tampil.
+    LaunchedEffect(session.userId) {
+        viewModel.bindUser(session.userId)
+    }
 
     Scaffold(
         topBar = {

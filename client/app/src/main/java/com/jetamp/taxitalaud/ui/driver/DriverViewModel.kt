@@ -35,8 +35,28 @@ class DriverViewModel(
     // Trip yang geometri rutenya sudah diminta agar tidak berulang saat pembaruan realtime.
     internal var routeForTrip: String? = null
 
+    // Id pengguna yang state-nya sedang ditampilkan. ViewModel ini bersifat
+    // activity-scoped (dipakai ulang lintas login), jadi tanpa pengikatan ini
+    // tawaran/trip akun sebelumnya akan bocor ke akun berikutnya.
+    private var boundUserId: String? = null
+
     init {
         observeRealtime()
+        refresh()
+    }
+
+    // Mengikat state ke pengguna aktif. Bila id berubah (mis. logout lalu masuk
+    // dengan akun lain), state lama dibersihkan, heartbeat dihentikan, lalu data
+    // dimuat ulang sehingga order milik akun sebelumnya tidak ikut tampil.
+    fun bindUser(userId: String) {
+        if (boundUserId == userId) return
+        val firstBind = boundUserId == null
+        boundUserId = userId
+        // Pengikatan pertama: init sudah memuat data untuk sesi yang sama.
+        if (firstBind) return
+        stopHeartbeat()
+        routeForTrip = null
+        _state.value = DriverUiState()
         refresh()
     }
 

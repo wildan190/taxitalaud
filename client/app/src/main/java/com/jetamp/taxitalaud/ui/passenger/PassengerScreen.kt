@@ -52,6 +52,12 @@ fun PassengerScreen(
     var pickerTarget by remember { mutableStateOf<PickerTarget?>(null) }
     var mapTarget by remember { mutableStateOf<PickerTarget?>(null) }
 
+    // Bersihkan state saat identitas pengguna berubah (mis. logout lalu masuk
+    // dengan akun lain) agar pesanan/riwayat akun sebelumnya tidak ikut tampil.
+    LaunchedEffect(session.userId) {
+        viewModel.bindUser(session.userId)
+    }
+
     // Membuka halaman pembayaran Midtrans saat intent berhasil diminta.
     LaunchedEffect(state.paymentRedirectUrl) {
         val url = state.paymentRedirectUrl ?: return@LaunchedEffect

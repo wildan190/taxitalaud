@@ -193,6 +193,28 @@ class PassengerViewModelTest {
     }
 
     @Test
+    fun `ganti akun mengosongkan pesanan akun sebelumnya`() {
+        stubRegion()
+        coEvery { repo.history(any()) } returns TripPage(
+            items = listOf(Trip(id = "t1", status = "REQUESTED", vehicleType = "TAXI", fareIdr = 38_000)),
+        )
+        val viewModel = newViewModel()
+        // Pengikatan pertama saat layar dipasang untuk akun awal.
+        viewModel.bindUser("user-wildan")
+        viewModel.applyTripUpdate(
+            Trip(id = "t1", status = "REQUESTED", vehicleType = "TAXI", fareIdr = 38_000),
+        )
+        assertEquals("t1", viewModel.state.value.activeTrip?.id)
+
+        // Akun baru masuk: pesanan akun sebelumnya tidak boleh ikut tampil.
+        coEvery { repo.history(any()) } returns TripPage()
+        viewModel.bindUser("user-alex")
+
+        assertNull(viewModel.state.value.activeTrip)
+        assertTrue(viewModel.state.value.history.isEmpty())
+    }
+
+    @Test
     fun `tripOrNull mengekstrak trip dari payload websocket`() {
         val raw = """
             {"type":"trip.updated","trip_id":"t1","data":

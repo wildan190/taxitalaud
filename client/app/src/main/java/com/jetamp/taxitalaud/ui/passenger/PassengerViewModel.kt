@@ -40,8 +40,28 @@ class PassengerViewModel(
     // Trip yang geometri rutenya sudah diminta agar tidak berulang saat pembaruan realtime.
     internal var routeForTrip: String? = null
 
+    // Id pengguna yang state-nya sedang ditampilkan. ViewModel ini bersifat
+    // activity-scoped (dipakai ulang lintas login), jadi tanpa pengikatan ini
+    // pesanan akun sebelumnya akan bocor ke akun berikutnya.
+    private var boundUserId: String? = null
+
     init {
         observeRealtime()
+        refresh()
+    }
+
+    // Mengikat state ke pengguna aktif. Bila id berubah (mis. logout lalu masuk
+    // dengan akun lain), state lama dibersihkan dan dimuat ulang sehingga pesanan
+    // atau riwayat pengguna sebelumnya tidak pernah tampil untuk pengguna baru.
+    fun bindUser(userId: String) {
+        if (boundUserId == userId) return
+        val firstBind = boundUserId == null
+        boundUserId = userId
+        // Pengikatan pertama: init sudah memuat data untuk sesi yang sama.
+        if (firstBind) return
+        routeForTrip = null
+        dismissedRatings.clear()
+        uiState.value = PassengerUiState()
         refresh()
     }
 

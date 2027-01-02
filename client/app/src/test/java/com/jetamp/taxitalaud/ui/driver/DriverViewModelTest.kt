@@ -98,13 +98,21 @@ class DriverViewModelTest {
     }
 
     @Test
-    fun `menolak tawaran menghapusnya dari daftar`() {
+    fun `ganti akun mengosongkan order akun sebelumnya`() {
         stubDriver(offers = listOf(offer))
-        coEvery { repo.rejectOffer("t1") } returns Unit
+        coEvery { repo.acceptOffer("t1") } returns TripResponse(
+            trip = Trip(id = "t1", status = "DRIVER_ASSIGNED", vehicleType = "TAXI"),
+        )
         val viewModel = DriverViewModel(repo, realtime, location, json)
+        viewModel.bindUser("user-budi")
+        viewModel.acceptOffer("t1")
+        assertEquals("t1", viewModel.state.value.activeTrip?.id)
 
-        viewModel.rejectOffer("t1")
+        // Driver lain masuk: order akun sebelumnya tidak boleh ikut tampil.
+        stubDriver()
+        viewModel.bindUser("user-andi")
 
+        assertNull(viewModel.state.value.activeTrip)
         assertTrue(viewModel.state.value.offers.isEmpty())
     }
 }
